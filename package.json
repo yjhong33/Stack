@@ -1,0 +1,12 @@
+{
+  "name": "stack-design-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 3000 --bind 0.0.0.0",
+    "check": "node --check src/app.js",
+    "test": "node tests/review.cjs && node tests/additional.cjs",
+    "build": "python3 scripts/build-standalone.py"
+  }
+}
