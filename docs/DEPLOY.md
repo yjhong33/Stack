@@ -8,4 +8,4 @@
 
 현재 환경에는 개인 HTTP Preview 포트가 없습니다. 사용자용 미리보기 링크가 필요하면 Cloud 환경의 Edit Environment → HTTP Previews에 3001번을 추가하고 Apply to this chat을 선택합니다. 설정 후 실제 서비스 응답을 확인하고 도구가 제공하는 정확한 주소를 사용해야 합니다. Cloud 내부 localhost를 외부 링크로 안내하지 않습니다.
 
-공개 배포와 GitHub 연동은 이번에 실행하지 않았습니다. 배포할 저장소/서비스가 정해지면 이미 준비한 `dist/`를 사용합니다. App Store 제출은 별도 iOS 빌드·실기 검증 후 진행합니다.
+GitHub 저장소는 `yjhong33/Stack`이며 현재 앱 소스는 `feat/stack-app-v1` 브랜치입니다. 공개 웹 배포는 아직 실행하지 않았습니다. 배포 서비스가 정해지면 `dist/`를 사용합니다. App Store 제출은 별도 iOS 빌드·실기 검증 후 진행합니다.

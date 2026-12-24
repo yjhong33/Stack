@@ -1,6 +1,6 @@
 # Stack 1.0 검증 기록
 
-이 문서는 이번 실제 앱 구현을 대상으로 합니다. 이전 목업의 검증 기록은 `prototype/VERIFICATION.md`에 보존했습니다.
+이 문서는 실제 앱 1.0의 최초 로컬 검증 시점을 대상으로 합니다. 이후 GitHub 전달 저장소는 `yjhong33/Stack`, 앱 작업 브랜치는 `feat/stack-app-v1`로 정했습니다. 원격 CI의 현재 결과는 PR에서 별도로 확인합니다. 이전 목업의 검증 기록은 `prototype/VERIFICATION.md`에 보존했습니다.
 
 ## 실행한 검증
 
