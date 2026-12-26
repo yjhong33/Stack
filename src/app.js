@@ -1,5 +1,7 @@
 import {
   MODES,
+  BACKGROUNDS,
+  assetIds,
   THEMES,
   RATIOS,
   createProject,
@@ -26,6 +28,8 @@ import {
 } from "./video.js";
 import { backupAll, restoreBackup } from "./backup.js";
 import { shareFile, isNative } from "./platform.js";
+import { STICKERS, stickerSVG } from "./stickers.js";
+import { pasteSticker, nativePhotos } from "./nativeAssets.js";
 import { icon } from "./icons.js";
 const $ = (s) => document.querySelector(s),
   root = $("#app");
@@ -54,6 +58,9 @@ let state = {
     assets: new Map(),
     selected: [],
     pickerTab: "date",
+    pickerMonth: "",
+    stickerScope: "card",
+    selectedSticker: null,
     adding: false,
     index: 0,
     themeTab: "전체",
@@ -106,6 +113,12 @@ function top(title, back = "editor", right = "") {
   return `<header class="phone-header">${ib("go:" + back, "back", "뒤로 가기")}<h1 class="project-title" tabindex="-1">${title}</h1>${right || '<span class="header-spacer"></span>'}</header>`;
 }
 function canvasBox(p, cls = "main-canvas-wrap") {
+  if (
+    state.p &&
+    (["photos", "caption"].includes(state.route) ||
+      (state.route === "decoration" && state.stickerScope === "card"))
+  )
+    p = { ...p, ratio: "4:5" };
   return `<div class="${cls}" style="--ratio:${p?.ratio?.replace(":", "/") || "9/16"}"><canvas id="preview" width="540" height="960" class="preview-canvas" role="img" aria-label="사진으로 구성한 영상 미리보기"></canvas></div>`;
 }
 function status() {
@@ -123,7 +136,7 @@ function emptyProject() {
   return !state.p?.items.length;
 }
 function home() {
-  return `<header class="phone-header">${ib("go:library", "library", "작업 보관함")}<span class="serif wordmark">Stack</span>${ib("go:settings", "settings", "설정")}</header><div class="home-top"><h2>오늘의 사진으로, 작은 영화 한 편.</h2><p>순간을 모으면, 이야기가 돼요.</p></div>${canvasBox(introSample, "main-canvas-wrap home-preview")}<div class="carousel-meta"><span>Classic · ${MODES[introSample?.motion || "scatter"]}</span><span class="tag">예시 사진</span>${ib("demo-next", "next", "다음 모션 예시")}</div><div class="content"><div class="row between"><h3 class="recent-header">최근 작업</h3>${btn("go:library", "모두 보기 " + icon("next"), "textbutton")}</div>${
+  return `<header class="phone-header">${ib("go:library", "library", "작업 보관함")}<span class="serif wordmark">Stack</span>${ib("go:settings", "settings", "설정")}</header><div class="home-top"><h2>사진을 꾸미고, 쌓아보세요.</h2><p>한 장씩 편집하고 이미지와 영상으로 저장해요.</p></div>${canvasBox(introSample, "main-canvas-wrap home-preview")}<div class="carousel-meta"><span>Classic · ${MODES[introSample?.motion || "scatter"]}</span><span class="tag">예시 사진</span>${ib("demo-next", "next", "다음 모션 예시")}</div><div class="content"><div class="row between"><h3 class="recent-header">최근 작업</h3>${btn("go:library", "모두 보기 " + icon("next"), "textbutton")}</div>${
     state.projects.length
       ? `<div class="projects-strip">${state.projects
           .slice(0, 5)
@@ -136,7 +149,7 @@ function home() {
             ),
           )
           .join("")}</div>`
-      : '<p class="no-projects">사진을 골라 첫 이야기를 만들어 보세요.</p>'
+      : '<p class="no-projects">사진을 골라 첫 스택을 만들어 보세요.</p>'
   }</div><div class="bottom"><div class="home-choose">${btn("new", icon("plus") + " 사진 고르기", "primary")}</div>${btn("sample", "예시 사진으로 먼저 만들어 보기", "demo-choice")}</div>`;
 }
 function intro() {
@@ -144,16 +157,19 @@ function intro() {
   return `<header class="phone-header"><span class="header-spacer"></span><span class="serif wordmark">Stack</span>${btn("intro-done", "건너뛰기", "textbutton")}</header><h1 class="intro-title">${["사진을 고르면,<br>추억이 움직여요.", "같은 사진도,<br>다른 분위기로.", "작은 순간은,<br>내 기기 안에."][n]}</h1>${canvasBox(introSample, "onboarding-art")}<div class="onboarding-controls"><p class="intro-description">${["사진만 골라도 완성되는 나만의 영상", "흩어 놓고, 쌓고, 네 컷으로 담아 보세요", "사진은 서버로 보내지 않아요"][n]}</p><div class="dots">${[0, 1, 2].map((i) => `<i class="${i === n ? "active" : ""}"></i>`).join("")}</div><div class="bottom">${btn(n === 2 ? "intro-start" : "go:intro" + (n + 2), n === 2 ? "사진 고르기" : "다음", "primary")}</div></div>`;
 }
 function picker() {
-  const assets = [...state.assets.values()].filter((a) => !a.sample),
+  const assets = [...state.assets.values()].filter(
+      (a) => !a.sample && a.kind !== "sticker",
+    ),
     groups = new Map();
   for (const a of assets) {
+    if (state.pickerMonth && !a.date?.startsWith(state.pickerMonth)) continue;
     const key =
       state.pickerTab === "all" ? "전체 사진" : a.date || "촬영일 미확인";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(a);
   }
   const entries = [...groups].sort(([a], [b]) => b.localeCompare(a));
-  return `${top(state.adding ? "사진 추가" : "사진 고르기", pickerOrigin)}<div class="picker-tabs">${btn("picker-tab:date", "날짜별", state.pickerTab === "date" ? "selected" : "")}${btn("picker-tab:all", "전체 사진", state.pickerTab === "all" ? "selected" : "")}</div><div class="content flexcontent scroll">${btn("upload", icon("plus") + " 내 사진 가져오기", "import")}${
+  return `${top(state.adding ? "사진 추가" : "사진 고르기", pickerOrigin)}<div class="picker-tabs">${btn("picker-tab:date", "날짜별", state.pickerTab === "date" ? "selected" : "")}${btn("picker-tab:all", "전체 사진", state.pickerTab === "all" ? "selected" : "")}</div><div class="content flexcontent scroll">${btn("upload", icon("plus") + " 사진 보관함 열기", "import")}${isNative() ? btn("native-photos", "날짜별로 사진첩 탐색", "secondary") : ""}<label class="month-filter">촬영 월 <input type="month" id="picker-month" value="${esc(state.pickerMonth)}" aria-label="촬영 월로 찾기"></label>${
     entries.length
       ? entries
           .map(
@@ -173,12 +189,12 @@ function picker() {
           )
           .join("")
       : `<div class="page-empty">${icon("photo")}<p>기기에서 사진을 골라 주세요.<br>날짜를 읽을 수 있는 사진은 날짜별로 모아 드려요.</p></div>`
-  }<div class="sample-note">${icon("shield")}<span>선택한 사진만 읽고, 기기 안에서 처리해요.<br>촬영일이 없는 사진의 날짜는 추측하지 않아요.</span></div></div><div class="bottom"><div class="row between"><p class="picker-selected">${state.selected.length}장 선택 · 최대 24장</p>${btn("clear-selection", "선택 해제", "textbutton", state.selected.length ? "" : "disabled")}</div>${btn("create", state.adding ? "선택한 사진 추가" : `${state.selected.length}장으로 영상 만들기`, "primary", state.selected.length ? "" : "disabled")}</div>`;
+  }<div class="sample-note">${icon("shield")}<span>선택한 사진만 읽고, 기기 안에서 처리해요.<br>촬영일이 없는 사진의 날짜는 추측하지 않아요.</span></div></div><div class="bottom">${state.selected.length ? `<div class="selection-tray" aria-label="선택 순서">${state.selected.map((id, n) => btn("select:" + id, thumbnail(asset(id)) + `<b>${n + 1}</b>`, "", `aria-label="${n + 1}번째 선택 해제"`)).join("")}</div>` : ""}<div class="row between"><p class="picker-selected">${state.selected.length}장 선택 · 최대 24장</p>${btn("clear-selection", "선택 해제", "textbutton", state.selected.length ? "" : "disabled")}</div>${btn("create", state.adding ? "선택한 사진 추가" : `${state.selected.length}장 한 장씩 꾸미기`, "primary", state.selected.length ? "" : "disabled")}</div>`;
 }
 function editor() {
   const p = state.p,
     t = timeline(p);
-  return `${top(esc(p.title), "home", `<div class="row">${ib("undo", "undo", "실행 취소", !undo.length)}${ib("redo", "redo", "다시 실행", !redo.length)}</div>`)}${canvasBox(p)}<div class="playback">${ib("play", state.playing ? "pause" : "play", state.playing ? "미리보기 정지" : "미리보기 재생")}<input type="range" id="scrub" min="0" max="${t.duration}" step=".03" value="${Number.isFinite(state.time) ? state.time : t.duration}" aria-label="영상 재생 위치"><span class="time" id="time">${(Number.isFinite(state.time) ? state.time : t.duration).toFixed(1)} / ${t.duration.toFixed(1)}초</span></div><div class="segments mode-segments">${Object.entries(
+  return `${top(esc(p.title), "home", `<div class="row">${ib("undo", "undo", "실행 취소", !undo.length)}${ib("redo", "redo", "다시 실행", !redo.length)}</div>`)}${canvasBox(p)}<p class="canvas-hint">사진을 눌러 한 장씩 편집 · 빈 곳을 눌러 배경 변경</p><div class="playback">${ib("play", state.playing ? "pause" : "play", state.playing ? "미리보기 정지" : "미리보기 재생")}<input type="range" id="scrub" min="0" max="${t.duration}" step=".03" value="${Number.isFinite(state.time) ? state.time : t.duration}" aria-label="영상 재생 위치"><span class="time" id="time">${(Number.isFinite(state.time) ? state.time : t.duration).toFixed(1)} / ${t.duration.toFixed(1)}초</span></div><div class="segments mode-segments">${Object.entries(
     MODES,
   )
     .map(([id, n]) =>
@@ -195,7 +211,7 @@ function editor() {
     ["photos", "photo", "사진"],
     ["themes", "theme", "테마"],
     ["caption", "text", "글씨"],
-    ["decoration", "star", "장식"],
+    ["decoration", "star", "스티커"],
   ]
     .map(([id, i, n]) => btn("go:" + id, icon(i) + `<span>${n}</span>`))
     .join(
@@ -204,7 +220,7 @@ function editor() {
 }
 function photos() {
   const item = currentItem();
-  return `${top("사진과 순서")}${canvasBox(state.p)}<div class="content photo-panel"><div class="thumb-strip">${state.p.items.map((i, n) => btn("index:" + n, thumbnail(asset(i.assetId)), n === state.index ? "selected" : "", `aria-label="${n + 1}번째 사진 선택" aria-pressed="${n === state.index}"`)).join("")}</div><div class="photo-actions">${btn("move:-1", icon("back") + " 앞으로", "secondary", state.index === 0 ? "disabled" : "")}${btn("move:1", "뒤로 " + icon("next"), "secondary", state.index === state.p.items.length - 1 ? "disabled" : "")}${ib("remove", "trash", "선택 사진 제거", state.p.items.length === 1)}</div><div class="photo-controls">${btn("go:crop", icon("crop") + " 사진 편집", "secondary")}${btn("go:caption", icon("text") + " 문구 남기기", "secondary")}</div><div class="photo-option-row"><span>즉석사진 프레임</span>${btn("frame", item.frame ? "켜짐" : "꺼짐", "secondary", `aria-pressed="${item.frame}"`)}</div></div><div class="bottom">${btn("add-photos", icon("plus") + " 사진 추가", "secondary", state.p.items.length >= 24 ? "disabled" : "")}${btn("go:editor", "편집으로 돌아가기", "primary")}</div>`;
+  return `${top("한 장씩 꾸미기", "editor", `<span class="meta">${state.index + 1} / ${state.p.items.length}</span>`)}${canvasBox(state.p)}<p class="canvas-hint">사진을 누르면 자르기 · 여백을 누르면 문구</p><div class="content photo-panel"><div class="thumb-strip">${state.p.items.map((i, n) => btn("index:" + n, thumbnail(asset(i.assetId)), n === state.index ? "selected" : "", `aria-label="${n + 1}번째 사진 선택" aria-pressed="${n === state.index}"`)).join("")}</div><div class="photo-actions">${btn("move:-1", icon("back") + " 앞으로", "secondary", state.index === 0 ? "disabled" : "")}${btn("move:1", "뒤로 " + icon("next"), "secondary", state.index === state.p.items.length - 1 ? "disabled" : "")}${ib("remove", "trash", "선택 사진 제거", state.p.items.length === 1)}</div><div class="photo-controls">${btn("go:crop", icon("crop") + " 사진 편집", "secondary")}${btn("go:caption", icon("text") + " 문구", "secondary")}${btn("card-stickers", icon("star") + " 스티커", "secondary")}</div><div class="photo-option-row"><span>즉석사진 프레임</span>${btn("frame", item.frame ? "켜짐" : "꺼짐", "secondary", `aria-pressed="${item.frame}"`)}</div></div><div class="bottom">${btn("add-photos", icon("plus") + " 사진 추가", "secondary", state.p.items.length >= 24 ? "disabled" : "")}${btn("go:editor", "모아보기 →", "primary")}</div>`;
 }
 function crop() {
   return `${top("사진 편집", "photos")}<div class="crop-stage"><canvas id="crop-canvas" width="800" height="800" tabindex="0" role="img" aria-label="사진 편집. 드래그로 이동, 핀치나 플러스 마이너스 키로 확대 축소, 방향키로 이동"></canvas></div><div class="content"><p class="hint" style="text-align:center">사진을 직접 움직이거나 두 손가락으로 확대해 보세요.</p><div class="crop-directions">${[
@@ -226,20 +242,30 @@ function crop() {
     )}</div><p class="hint" style="text-align:center">키보드: 방향키로 이동 · + / −로 확대·축소</p></div><div class="bottom export-buttons">${btn("go:photos", "취소", "secondary")}${btn("apply-crop", "적용", "primary")}</div>`;
 }
 function themes() {
-  return `${top("테마")}<div class="content"><h2 class="page-title" style="font-size:20px;margin:8px 0 20px">같은 사진, 다른 분위기.</h2></div><div class="chips">${["전체", "일상", "여행", "기념일"].map((x) => btn("theme-tab:" + x, x, state.themeTab === x ? "selected" : "")).join("")}</div><div class="content flexcontent scroll themes-page"><div class="theme-grid">${Object.entries(
-    THEMES,
+  return `${top("테마")}${canvasBox(state.p, "theme-live")}<div class="content"><h2 class="page-title" style="font-size:20px;margin:8px 0 20px">같은 사진, 다른 분위기.</h2></div><div class="chips">${["전체", "일상", "여행", "기념일"].map((x) => btn("theme-tab:" + x, x, state.themeTab === x ? "selected" : "")).join("")}</div><div class="content flexcontent scroll themes-page"><div class="swatches" aria-label="배경">${Object.entries(
+    BACKGROUNDS,
   )
+    .map(([c, n]) =>
+      btn(
+        "background:" + c,
+        "",
+        "swatch",
+        `style="--swatch:${c || THEMES[state.p.theme].paper}" aria-label="${n} 배경" aria-pressed="${(state.p.background || "") === c}"`,
+      ),
+    )
+    .join("")}</div><div class="theme-grid">${Object.entries(THEMES)
     .filter(
       ([id]) =>
         state.themeTab === "전체" ||
-        (state.themeTab === "일상" && ["classic", "soft"].includes(id)) ||
+        (state.themeTab === "일상" &&
+          ["classic", "soft", "noir", "archive", "blue"].includes(id)) ||
         (state.themeTab === "여행" && id === "travel") ||
-        (state.themeTab === "기념일" && id === "birthday"),
+        (state.themeTab === "기념일" && ["birthday", "cherry"].includes(id)),
     )
     .map(([id, t]) =>
       btn(
         "theme:" + id,
-        `<div class="theme-tile"><div class="mini-print">${thumbnail(asset(state.p.items[0]?.assetId))}</div><div class="mini-print second">${thumbnail(asset(state.p.items[1]?.assetId) || asset(state.p.items[0]?.assetId))}</div></div><div class="label"><span>${t.name}</span><small>무료</small></div>${id === state.p.theme ? `<span class="badge-check">${icon("check")}</span>` : ""}`,
+        `<div class="theme-tile" style="background:${t.paper}"><div class="mini-print">${thumbnail(asset(state.p.items[0]?.assetId))}</div><div class="mini-print second">${thumbnail(asset(state.p.items[1]?.assetId) || asset(state.p.items[0]?.assetId))}</div></div><div class="label"><span>${t.name}</span><small>무료</small></div>${id === state.p.theme ? `<span class="badge-check">${icon("check")}</span>` : ""}`,
         "theme-card " + id + (id === state.p.theme ? " active" : ""),
         `aria-pressed="${id === state.p.theme}"`,
       ),
@@ -251,24 +277,39 @@ function themes() {
 function caption() {
   return `${top("손글씨 남기기", "photos")}<div class="content flexcontent scroll">${canvasBox(state.p, "small-canvas")}<p class="caption-preview-caption">${state.index + 1}번째 사진 · 프레임 아래에 표시돼요</p><label class="field" for="caption-input">사진 아래 문구<textarea class="caption-input" id="caption-input" rows="2" maxlength="40" placeholder="예: 우리의 느긋한 오후">${esc(captionDraft)}</textarea><span class="meta">최대 40자 · 적용 전까지 저장되지 않아요</span></label><div class="caption-radio">${btn("caption-scope:one", "이 사진만", captionScope === "one" ? "selected" : "", `aria-pressed="${captionScope === "one"}"`)}${btn("caption-scope:all", "모든 사진", captionScope === "all" ? "selected" : "", `aria-pressed="${captionScope === "all"}"`)}</div><label class="field" for="font">글씨 스타일<select id="font"><option value="hand" ${state.p.font === "hand" ? "selected" : ""}>손글씨</option><option value="clean" ${state.p.font === "clean" ? "selected" : ""}>단정한 글씨</option></select></label></div><div class="bottom export-buttons">${btn("go:photos", "취소", "secondary")}${btn("apply-caption", "문구 적용", "primary")}</div>`;
 }
+function stickerList() {
+  if (!state.p) return [];
+  return state.stickerScope === "card"
+    ? (currentItem().stickers ||= [])
+    : (state.p.stickers ||= []);
+}
 function decorations() {
-  return `${top("작은 장식")}${canvasBox(state.p)}<div class="content" style="padding-top:16px"><div class="sticker-grid">${[
-    ["none", "close", "없음"],
-    ["star", "star", "별"],
-    ["heart", "heart", "하트"],
-    ["shuffle", "shuffle", "다시 배치"],
-  ]
-    .map(([id, i, n]) =>
+  const selected = stickerList().find((s) => s.id === state.selectedSticker);
+  return `${top("스티커 작업실", state.stickerScope === "card" ? "photos" : "editor")}${canvasBox(state.p)}<p class="canvas-hint">스티커를 눌러 선택하고 드래그해 보세요</p><div class="sticker-panel scroll"><div class="segments">${btn("sticker-scope:card", "이 사진에", state.stickerScope === "card" ? "selected" : "")}${btn("sticker-scope:scene", "전체 배경에", state.stickerScope === "scene" ? "selected" : "")}</div><div class="sticker-catalog">${Object.entries(
+    STICKERS,
+  )
+    .map(([id, s]) =>
       btn(
-        "decoration:" + id,
-        icon(i),
-        state.p.decoration === id ? "selected" : "",
-        `aria-label="${n}" aria-pressed="${state.p.decoration === id}"`,
+        "sticker-add:" + id,
+        stickerSVG(id),
+        "",
+        `aria-label="${s.name} 스티커 추가"`,
       ),
     )
     .join(
       "",
-    )}</div><p class="hint" style="margin-top:16px">사진이 돋보이도록, 장식은 가볍게.</p></div><div class="bottom">${btn("go:editor", "장식 적용", "primary")}</div>`;
+    )}</div><div class="photo-controls">${btn("sticker-upload", icon("plus") + " 이미지 스티커", "secondary")}${btn("sticker-paste", "복사한 스티커 붙이기", "secondary")}</div><p class="hint">아이폰 사진에서 피사체를 길게 눌러 복사한 후 붙여 넣으세요. 투명 PNG도 사용할 수 있어요.</p>${selected ? `<div class="sticker-adjust"><label>크기<input id="sticker-size" type="range" min=".04" max=".65" step=".01" value="${selected.size}"></label><label>회전<input id="sticker-rotation" type="range" min="-3.14" max="3.14" step=".02" value="${selected.rotation}"></label><div class="row">${["left", "up", "down", "right"].map((d, n) => btn("sticker-move:" + d, ["←", "↑", "↓", "→"][n], "secondary", `aria-label="스티커 ${d} 이동"`)).join("")}${ib("sticker-remove", "trash", "스티커 삭제")}</div><div class="swatches">${["#342e29", "#e2bb71", "#ba4251", "#faf3df", "#5c7895"].map((c) => btn("sticker-color:" + c, "", "swatch", `style="--swatch:${c}" aria-label="스티커 색 ${c}"`)).join("")}</div></div>` : ""}<div class="placed-stickers">${stickerList()
+    .map((s, n) =>
+      btn(
+        "sticker-select:" + s.id,
+        s.assetId ? thumbnail(asset(s.assetId)) : stickerSVG(s.kind, s.color),
+        s.id === state.selectedSticker ? "selected" : "",
+        `aria-label="${n + 1}번째 스티커 선택"`,
+      ),
+    )
+    .join(
+      "",
+    )}</div></div><div class="bottom">${btn(state.stickerScope === "card" ? "go:photos" : "go:editor", "꾸미기 완료", "primary")}</div>`;
 }
 function exportPage() {
   const size = outputSize(state.p, state.quality);
@@ -278,7 +319,7 @@ function result() {
   return `${top("파일 준비 완료")}<div class="content flexcontent scroll"><div class="success-mark">${icon("check")}</div><h2 class="success-title">작은 순간이 한 편으로.</h2><p class="success-sub">파일이 준비됐어요. 이제 간직해 보세요.</p><div class="output-preview">${file?.blob.type.startsWith("video") ? `<video controls playsinline src="${fileUrl}" aria-label="완성한 영상"></video>` : `<img src="${fileUrl}" alt="완성한 사진 모음">`}</div><p class="export-summary">${file?.name} · ${((file?.blob.size || 0) / 1024 / 1024).toFixed(1)}MB</p></div><div class="bottom">${btn("download", icon("save") + " 파일 다운로드", "primary")}${btn("share", "공유하기", "secondary")}${btn("go:home", "홈으로", "textbutton")}</div>`;
 }
 function library() {
-  return `${top("작업 보관함", "home")}<div class="content flexcontent scroll"><div class="section-title"><h2>나의 작은 이야기</h2><small>${state.projects.length}개</small></div>${state.projects.length ? `<div class="library-grid">${state.projects.map((p) => `<article class="library-item"><button class="library-item-button" data-a="open:${p.id}">${thumbProject(p, "asset-thumb")}<div class="library-meta"><div><h3>${esc(p.title)}</h3><p>${p.items.length}장 · ${p.sample ? "예시 사진" : new Date(p.updatedAt).toLocaleDateString("ko")}</p></div></div></button><div class="row between">${btn("rename:" + p.id, "이름 바꾸기", "textbutton")}${ib("delete:" + p.id, "trash", "작업 삭제")}</div></article>`).join("")}</div>` : '<div class="page-empty">' + icon("library") + "<p>아직 저장한 작업이 없어요.<br>사진을 골라 첫 이야기를 만들어 보세요.</p></div>"}</div><div class="bottom">${btn("new", icon("plus") + " 새로 만들기", "primary")}</div>`;
+  return `${top("작업 보관함", "home")}<div class="content flexcontent scroll"><div class="section-title"><h2>나의 작은 이야기</h2><small>${state.projects.length}개</small></div>${state.projects.length ? `<div class="library-grid">${state.projects.map((p) => `<article class="library-item"><button class="library-item-button" data-a="open:${p.id}">${thumbProject(p, "asset-thumb")}<div class="library-meta"><div><h3>${esc(p.title)}</h3><p>${p.items.length}장 · ${p.sample ? "예시 사진" : new Date(p.updatedAt).toLocaleDateString("ko")}</p></div></div></button><div class="row between">${btn("rename:" + p.id, "이름 바꾸기", "textbutton")}${ib("delete:" + p.id, "trash", "작업 삭제")}</div></article>`).join("")}</div>` : '<div class="page-empty">' + icon("library") + "<p>아직 저장한 작업이 없어요.<br>사진을 골라 첫 스택을 만들어 보세요.</p></div>"}</div><div class="bottom">${btn("new", icon("plus") + " 새로 만들기", "primary")}</div>`;
 }
 function settings() {
   return `${top("설정", "home")}<div class="content flexcontent scroll"><span class="serif" style="font-size:42px;display:block;margin:20px 0 8px">Stack</span><p class="hint">작은 순간을, 한 편으로.</p><div class="setting-row"><span>사진은 내 기기 안에</span>${icon("shield")}</div><p class="hint" style="margin:12px 0 24px">사진은 기기 내부에 저장돼요.<br>기기·브라우저 데이터 삭제에 대비해 백업해 주세요.</p>${btn("go:intro1", "앱 소개 다시 보기 " + icon("next"), "setting-action")}${btn("backup", "전체 작업 백업 " + icon("save"), "setting-action", state.projects.length ? "" : "disabled")}${btn("restore", "백업에서 복원 " + icon("plus"), "setting-action")}${isNative() ? "" : btn("install", "홈 화면에 추가 " + icon("plus"), "setting-action")}${btn("go:privacy", "개인정보 처리방침 " + icon("next"), "setting-action")}<p class="hint" style="margin-top:24px">기본 테마·제작·저장은 무료예요.<br>회원가입·광고·추적이 없습니다.</p><p class="about-version">Stack 1.0.0 · ${isNative() ? "iOS" : "웹"}</p></div><div class="bottom">${btn("go:home", "홈으로 돌아가기", "secondary")}</div>`;
@@ -353,11 +394,17 @@ function previewProject() {
     p.motion = ["scatter", "stack", "grid"][Number(state.route.at(-1)) - 1];
     return p;
   }
-  if (state.route === "caption") {
+  if (
+    ["caption", "photos"].includes(state.route) ||
+    (state.route === "decoration" && state.stickerScope === "card")
+  ) {
     const p = clone(state.p);
     p.motion = "stack";
+    p.ratio = "4:5";
+    p.seed = 8;
     p.items = [clone(currentItem())];
-    p.items[0].caption = captionDraft;
+    p.stickers = [];
+    if (state.route === "caption") p.items[0].caption = captionDraft;
     p.caption = "";
     p.font = $("#font")?.value || p.font;
     return p;
@@ -405,7 +452,10 @@ async function mountPreview() {
         : state.route === "editor"
           ? state.time
           : Infinity;
-      s.draw(canvas, time);
+      s.draw(canvas, time, {
+        selectedSticker:
+          state.route === "decoration" ? state.selectedSticker : null,
+      });
       if (moving) {
         const r = $("#scrub"),
           label = $("#time");
@@ -463,6 +513,10 @@ function showError(t) {
 }
 async function go(route, { replace = false } = {}) {
   if (state.busy) return;
+  if (route === "decoration" && state.route === "editor") {
+    state.stickerScope = "scene";
+    state.selectedSticker = null;
+  }
   if (state.route === "crop" && route !== "crop") {
     cropImage?.close?.();
     cropImage = null;
@@ -592,7 +646,7 @@ async function flushSave() {
   clearTimeout(saveTimer);
   if (!state.p || !state.dirty) return;
   const p = clone(state.p),
-    assets = pending.filter((a) => p.items.some((i) => i.assetId === a.id));
+    assets = pending.filter((a) => assetIds(p).includes(a.id));
   const revision = p.updatedAt;
   saveChain = saveChain
     .catch(() => {})
@@ -601,13 +655,13 @@ async function flushSave() {
       if (
         canvas?.dataset.ready === "true" &&
         canvas.dataset.project === p.id &&
-        ["editor", "photos", "decoration"].includes(state.route)
+        ["editor"].includes(state.route)
       ) {
         try {
           p.thumbnail = await canvasBlob(canvas, "image/jpeg", 0.7);
         } catch {}
       }
-      if (!p.thumbnail) {
+      if (true) {
         const size = outputSize(p, "720");
         const thumb = document.createElement("canvas");
         thumb.width = 240;
@@ -668,7 +722,7 @@ async function startProject(assets, extra = {}) {
     pending.push(...assets.filter((a) => !pending.some((b) => b.id === a.id)));
     await flushSave();
     state.busy = false;
-    await go("editor");
+    await go("photos");
   } catch (e) {
     state.busy = false;
     render();
@@ -680,6 +734,7 @@ async function startPicker(adding = false) {
   state.adding = adding;
   pickerOrigin = adding ? "photos" : "home";
   state.selected = [];
+  state.pickerMonth = "";
   await go("picker");
 }
 async function download(blob, name) {
@@ -797,7 +852,7 @@ async function mountCrop() {
     item = currentItem(),
     a = await getAsset(item.assetId);
   try {
-    const decoded = await decode(a.blob, 2000);
+    const decoded = await decode(a.displayBlob || a.blob, 2000);
     if (!canvas.isConnected) {
       decoded.close?.();
       return;
@@ -902,7 +957,9 @@ window.addEventListener("beforeinstallprompt", (e) => {
 root.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-a]");
   if (!button || button.disabled) return;
-  const [a, v] = button.dataset.a.split(":");
+  const colon = button.dataset.a.indexOf(":");
+  const a = colon < 0 ? button.dataset.a : button.dataset.a.slice(0, colon),
+    v = colon < 0 ? undefined : button.dataset.a.slice(colon + 1);
   if (state.busy) {
     if (a === "cancel-busy") aborter?.abort();
     return;
@@ -930,6 +987,54 @@ root.addEventListener("click", async (e) => {
         ];
       render();
     } else if (a === "upload") $("#upload").click();
+    else if (a === "native-photos") {
+      await importNativePhotos(state.pickerMonth);
+    } else if (a === "card-stickers") {
+      state.stickerScope = "card";
+      state.selectedSticker = null;
+      await go("decoration");
+    } else if (a === "background") commit(() => (state.p.background = v));
+    else if (a === "sticker-scope") {
+      state.stickerScope = v;
+      state.selectedSticker = null;
+      render();
+    } else if (a === "sticker-add") addSticker({ kind: v });
+    else if (a === "sticker-upload") $("#sticker-upload").click();
+    else if (a === "sticker-paste") {
+      await importSticker(await pasteSticker());
+    } else if (a === "sticker-select") {
+      state.selectedSticker = v;
+      render();
+    } else if (a === "sticker-remove")
+      commit(() => {
+        const list = stickerList();
+        list.splice(
+          list.findIndex((s) => s.id === state.selectedSticker),
+          1,
+        );
+        state.selectedSticker = null;
+      });
+    else if (a === "sticker-color")
+      commit(() => {
+        const s = stickerList().find((s) => s.id === state.selectedSticker);
+        if (s) s.color = v;
+      });
+    else if (a === "sticker-move")
+      commit(() => {
+        const s = stickerList().find((s) => s.id === state.selectedSticker);
+        if (s) {
+          s.x = clamp(
+            s.x + (v === "left" ? -0.02 : v === "right" ? 0.02 : 0),
+            0,
+            1,
+          );
+          s.y = clamp(
+            s.y + (v === "up" ? -0.02 : v === "down" ? 0.02 : 0),
+            0,
+            1,
+          );
+        }
+      });
     else if (a === "picker-tab") {
       state.pickerTab = v;
       render();
@@ -1208,6 +1313,208 @@ async function choose(title, options, active) {
     );
   });
 }
+let liveSnapshot = false;
+function beginLiveEdit() {
+  if (!liveSnapshot) {
+    undo.push(clone(state.p));
+    if (undo.length > 40) undo.shift();
+    redo = [];
+    liveSnapshot = true;
+  }
+}
+function liveChanged() {
+  state.p.updatedAt = Date.now();
+  state.dirty = true;
+  state.time = Infinity;
+  previewSession?.update(previewProject());
+  previewSession?.draw($("#preview"), Infinity, {
+    selectedSticker: state.selectedSticker,
+  });
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => flushSave().catch((e) => toast(e.message)), 600);
+}
+root.addEventListener("change", (e) => {
+  if (e.target.id.startsWith("sticker-")) liveSnapshot = false;
+});
+function addSticker(extra) {
+  if (stickerList().length >= 32) {
+    toast("스티커는 32개까지 붙일 수 있어요.");
+    return;
+  }
+  commit(() => {
+    const s = {
+      id: crypto.randomUUID(),
+      kind: "star",
+      x: 0.72,
+      y: 0.75,
+      size: 0.22,
+      rotation: 0,
+      color: "#e2bb71",
+      ...extra,
+    };
+    stickerList().push(s);
+    state.selectedSticker = s.id;
+  });
+}
+async function importSticker(blob) {
+  if (!blob) return;
+  if (blob.size > 12 * 1024 * 1024)
+    throw Error("스티커 이미지는 12MB까지 사용할 수 있어요.");
+  const image = await decode(blob, 1200);
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  canvas.getContext("2d").drawImage(image, 0, 0);
+  image.close?.();
+  const png = await canvasBlob(canvas, "image/png"),
+    a = {
+      id: crypto.randomUUID(),
+      kind: "sticker",
+      name: "내 스티커",
+      blob: png,
+      preview: png,
+      width: canvas.width,
+      height: canvas.height,
+      date: null,
+      importedAt: Date.now(),
+    };
+  state.assets.set(a.id, a);
+  pending.push(a);
+  addSticker({ assetId: a.id });
+}
+$("#sticker-upload").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  try {
+    await importSticker(f);
+  } catch (e) {
+    showError(e.message);
+  }
+});
+document.addEventListener("paste", async (e) => {
+  if (state.route !== "decoration") return;
+  const file = [...e.clipboardData.items]
+    .find((i) => i.type.startsWith("image/"))
+    ?.getAsFile();
+  if (file) {
+    e.preventDefault();
+    try {
+      await importSticker(file);
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+});
+async function importNativePhotos(month) {
+  const result = await nativePhotos(month);
+  if (!result) return;
+  for (const a of result) {
+    state.assets.set(a.id, a);
+    pending.push(a);
+  }
+  render();
+}
+let canvasGesture = null;
+root.addEventListener("pointerdown", (e) => {
+  if (
+    e.target.id !== "preview" ||
+    state.busy ||
+    !["photos", "editor", "decoration"].includes(state.route)
+  )
+    return;
+  const c = e.target,
+    r = c.getBoundingClientRect(),
+    x = (e.clientX - r.left) / r.width,
+    y = (e.clientY - r.top) / r.height,
+    hit = previewSession?.hitTest(x, y);
+  canvasGesture = {
+    x,
+    y,
+    lastX: x,
+    lastY: y,
+    hit,
+    moved: false,
+    pointer: e.pointerId,
+  };
+  if (state.route === "decoration" && hit?.type === "sticker") {
+    state.selectedSticker = hit.id;
+    beginLiveEdit();
+    c.setPointerCapture(e.pointerId);
+  }
+});
+root.addEventListener("pointermove", (e) => {
+  const g = canvasGesture;
+  if (
+    !g ||
+    g.pointer !== e.pointerId ||
+    state.route !== "decoration" ||
+    g.hit?.type !== "sticker"
+  )
+    return;
+  const c = $("#preview"),
+    r = c.getBoundingClientRect(),
+    x = (e.clientX - r.left) / r.width,
+    y = (e.clientY - r.top) / r.height,
+    sticker = stickerList().find((s) => s.id === g.hit.id);
+  if (!sticker) return;
+  let dx = (x - g.lastX) * c.width,
+    dy = (y - g.lastY) * c.height;
+  if (g.hit.card) {
+    const card = g.hit.card,
+      angle = card.angle;
+    const xx = dx * Math.cos(angle) + dy * Math.sin(angle);
+    dy = -dx * Math.sin(angle) + dy * Math.cos(angle);
+    dx = xx;
+    sticker.x = clamp(sticker.x + dx / card.w, 0, 1);
+    sticker.y = clamp(
+      sticker.y + dy / (card.w * (currentItem().frame ? 1.24 : 1)),
+      0,
+      1,
+    );
+  } else {
+    sticker.x = clamp(sticker.x + dx / c.width, 0, 1);
+    sticker.y = clamp(sticker.y + dy / c.height, 0, 1);
+  }
+  g.moved ||= Math.hypot(x - g.x, y - g.y) > 0.008;
+  g.lastX = x;
+  g.lastY = y;
+  liveChanged();
+});
+root.addEventListener("pointerup", async (e) => {
+  const g = canvasGesture;
+  if (!g || g.pointer !== e.pointerId) return;
+  canvasGesture = null;
+  liveSnapshot = false;
+  if (state.route === "decoration") {
+    if (g.hit?.type === "sticker") {
+      state.selectedSticker = g.hit.id;
+      render();
+    }
+    return;
+  }
+  if (g.moved) return;
+  if (state.route === "photos") {
+    const c = $("#preview"),
+      r = c.getBoundingClientRect(),
+      y = (e.clientY - r.top) / r.height;
+    const hit = g.hit;
+    await go(hit && y > hit.y + hit.h * 0.3 ? "caption" : "crop");
+  } else if (g.hit?.type === "photo") {
+    state.index = state.p.items.findIndex((i) => i.id === g.hit.itemId);
+    await go("photos");
+  } else {
+    const keys = Object.keys(BACKGROUNDS);
+    commit(
+      () =>
+        (state.p.background =
+          keys[(keys.indexOf(state.p.background || "") + 1) % keys.length]),
+    );
+  }
+});
+root.addEventListener("pointercancel", () => {
+  canvasGesture = null;
+  liveSnapshot = false;
+});
 let captionTimer;
 root.addEventListener("input", (e) => {
   if (e.target.id === "scrub") {
@@ -1217,26 +1524,35 @@ root.addEventListener("input", (e) => {
     $("#time").textContent =
       `${state.time.toFixed(1)} / ${timeline(state.p).duration.toFixed(1)}초`;
     cancelAnimationFrame(raf);
+  } else if (["sticker-size", "sticker-rotation"].includes(e.target.id)) {
+    const sticker = stickerList().find((s) => s.id === state.selectedSticker);
+    if (sticker) {
+      beginLiveEdit();
+      sticker[e.target.id === "sticker-size" ? "size" : "rotation"] = Number(
+        e.target.value,
+      );
+      liveChanged();
+    }
   } else if (e.target.id === "caption-input") {
     captionDraft = e.target.value;
-    clearTimeout(captionTimer);
-    captionTimer = setTimeout(() => {
-      if (state.route === "caption") {
-        stopPreview();
-        mountPreview();
-      }
-    }, 180);
+    previewSession?.update(previewProject());
+    previewSession?.draw($("#preview"));
   }
 });
-root.addEventListener("change", (e) => {
+root.addEventListener("change", async (e) => {
+  if (e.target.id === "picker-month") {
+    state.pickerMonth = e.target.value;
+    render();
+    return;
+  }
   if (e.target.id === "quality") {
     state.quality = e.target.value;
     render();
   } else if (e.target.id === "filter")
     commit(() => (state.p.filter = e.target.checked ? 1 : 0));
   else if (e.target.id === "font") {
-    stopPreview();
-    mountPreview();
+    previewSession?.update(previewProject());
+    previewSession?.draw($("#preview"));
   }
 });
 $("#upload").addEventListener("change", async (e) => {

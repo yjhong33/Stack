@@ -1,4 +1,9 @@
-export const MODES = { scatter: "흩어 놓기", stack: "쌓기", grid: "네 컷" };
+export const MODES = {
+  scatter: "흩어 놓기",
+  stack: "쌓기",
+  grid: "네 컷",
+  strip: "포토부스",
+};
 export const RATIOS = {
   "9:16": [1080, 1920],
   "4:5": [1080, 1350],
@@ -34,6 +39,89 @@ export const THEMES = {
     filter: "saturate(.92) brightness(1.03)",
   },
 };
+Object.assign(THEMES, {
+  noir: {
+    name: "Mono Studio",
+    paper: "#222323",
+    frame: "#faf8f0",
+    ink: "#292927",
+    filter: "grayscale(1) contrast(1.12)",
+  },
+  archive: {
+    name: "Paper Archive",
+    paper: "#c7bba6",
+    frame: "#cdb58e",
+    ink: "#493b2d",
+    filter: "sepia(.35) saturate(.65)",
+  },
+  blue: {
+    name: "Blue Hour",
+    paper: "#263e53",
+    frame: "#d7e4ed",
+    ink: "#294b69",
+    filter: "saturate(.75) contrast(.95)",
+  },
+  cherry: {
+    name: "Cherry Booth",
+    paper: "#541c2b",
+    frame: "#f0e5d1",
+    ink: "#682237",
+    filter: "saturate(.82) contrast(1.03)",
+  },
+});
+export const BACKGROUNDS = {
+  "": "테마 기본",
+  "#f5f1e8": "종이",
+  "#541c2b": "체리",
+  "#414735": "올리브",
+  "#263e53": "밤하늘",
+  "#222323": "차콜",
+  "#e9cfc8": "로즈",
+};
+export function assetIds(p) {
+  return [
+    ...new Set(
+      [
+        ...p.items.map((i) => i.assetId),
+        ...(p.stickers || []).map((s) => s.assetId),
+        ...p.items.flatMap((i) => (i.stickers || []).map((s) => s.assetId)),
+      ].filter(Boolean),
+    ),
+  ];
+}
+export function validateStickers(stickers) {
+  if (stickers === undefined) return;
+  if (!Array.isArray(stickers) || stickers.length > 32)
+    throw Error("스티커는 한 화면에 32개까지 사용할 수 있어요.");
+  for (const s of stickers) {
+    if (
+      !s ||
+      typeof s.id !== "string" ||
+      ![s.x, s.y, s.size, s.rotation].every(Number.isFinite) ||
+      s.x < 0 ||
+      s.x > 1 ||
+      s.y < 0 ||
+      s.y > 1 ||
+      s.size < 0.04 ||
+      s.size > 0.65 ||
+      Math.abs(s.rotation) > Math.PI * 8 ||
+      (s.assetId && typeof s.assetId !== "string") ||
+      !/^#[0-9a-f]{6}$/i.test(s.color || "#342e29") ||
+      (!s.assetId &&
+        ![
+          "star",
+          "heart",
+          "sparkle",
+          "flower",
+          "tape",
+          "moon",
+          "smile",
+          "bow",
+        ].includes(s.kind))
+    )
+      throw Error("스티커 정보가 올바르지 않아요.");
+  }
+}
 export const clone = (v) => structuredClone(v);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function createProject(assets = [], extra = {}) {
@@ -46,7 +134,9 @@ export function createProject(assets = [], extra = {}) {
     ratio: "9:16",
     speed: 1,
     filter: 1,
-    decoration: "star",
+    decoration: "none",
+    background: "",
+    stickers: [],
     seed: 0,
     font: "hand",
     caption: "",
@@ -55,6 +145,7 @@ export function createProject(assets = [], extra = {}) {
       assetId: a.id,
       caption: "",
       frame: true,
+      stickers: [],
       crop: { zoom: 1, x: 0, y: 0 },
     })),
     createdAt: Date.now(),
@@ -63,12 +154,11 @@ export function createProject(assets = [], extra = {}) {
   };
 }
 export function timeline(p) {
-  const per =
-    p.motion === "grid"
-      ? 4
-      : p.motion === "scatter"
-        ? 6
-        : Math.max(1, p.items.length);
+  const per = ["grid", "strip"].includes(p.motion)
+    ? 4
+    : p.motion === "scatter"
+      ? 6
+      : Math.max(1, p.items.length);
   const groups = [];
   let start = 0;
   for (let i = 0; i < p.items.length; i += per) {
@@ -100,7 +190,12 @@ export function frameAt(p, t = Infinity) {
 export function layout(p, W, H, count, index) {
   let w, x, y, angle;
   const noise = (((index * 17 + p.seed * 13) % 19) - 9) / 9;
-  if (p.motion === "stack") {
+  if (p.motion === "strip") {
+    w = Math.min(W * 0.39, H * 0.16);
+    x = W / 2;
+    y = H / 2 + (index - (count - 1) / 2) * w * 1.29;
+    angle = 0;
+  } else if (p.motion === "stack") {
     w = Math.min(W * 0.76, H * 0.66);
     x = W / 2 + noise * W * 0.014;
     y = H * 0.49 + noise * H * 0.008;
@@ -200,7 +295,11 @@ export function safeProject(p) {
     p.filter > 1
   )
     throw Error("작업 설정이 올바르지 않아요.");
+  if (p.background !== undefined && !Object.hasOwn(BACKGROUNDS, p.background))
+    throw Error("배경 정보가 올바르지 않아요.");
+  validateStickers(p.stickers);
   for (const i of p.items) {
+    validateStickers(i.stickers);
     if (
       !i.crop ||
       !Number.isFinite(i.crop.zoom) ||

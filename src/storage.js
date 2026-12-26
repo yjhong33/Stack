@@ -1,3 +1,4 @@
+import { assetIds } from "./core.js";
 let db;
 export async function openStore() {
   db = await new Promise((resolve, reject) => {
@@ -56,9 +57,7 @@ export async function deleteProject(id) {
     ps.delete(id);
     const r = ps.getAll();
     r.onsuccess = () => {
-      const used = new Set(
-        r.result.flatMap((p) => p.items.map((i) => i.assetId)),
-      );
+      const used = new Set(r.result.flatMap((p) => assetIds(p)));
       const q = as.openCursor();
       q.onsuccess = () => {
         const c = q.result;

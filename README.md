@@ -17,6 +17,8 @@ npm ci
 npm run ios
 ```
 
+ZIP을 푼 폴더의 **Open Stack in Xcode.command**를 실행하면 폴더 위치를 자동으로 맞춰 설치·빌드·동기화·Xcode 열기까지 진행합니다.
+
 명령은 한 줄씩 실행합니다. `npm ci`가 실패하면 다음 명령을 실행하지 말고 오류를 확인합니다. ZIP으로 받은 경우에는 `package.json`이 있는 폴더에서 터미널을 열어 `npm ci`, `npm run ios`를 실행합니다. Node.js 24 이상과 Mac의 Xcode가 필요합니다. 시뮬레이터를 선택해 먼저 실행하거나, 실제 아이폰을 연결하고 Xcode의 Team 서명을 설정해 실행합니다.
 
 `main`은 최초 디자인 기준이며 실제 앱 변경은 PR로 제출합니다. 앱을 받아 실행할 때 위 브랜치를 선택하세요.

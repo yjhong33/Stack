@@ -1,4 +1,4 @@
-import { clone, safeProject } from "./core.js";
+import { clone, safeProject, assetIds } from "./core.js";
 import { decode } from "./media.js";
 import { listProjects, getAsset, restoreProjects } from "./storage.js";
 const encode = (b) =>
@@ -10,18 +10,19 @@ const encode = (b) =>
   });
 export async function backupAll() {
   const projects = await listProjects(),
-    ids = new Set(projects.flatMap((p) => p.items.map((i) => i.assetId))),
+    ids = new Set(projects.flatMap((p) => assetIds(p))),
     assets = [];
   let total = 0;
   for (const id of ids) {
     const a = await getAsset(id);
     if (!a) throw Error("원본이 없는 작업이 있어요.");
-    total += a.blob.size;
+    total += a.blob.size + (a.preview?.size || 0) + (a.displayBlob?.size || 0);
     if (total > 80 * 1024 * 1024)
       throw Error("한 번에 백업할 수 있는 사진은 80MB까지예요.");
     assets.push({
       ...a,
       blob: await encode(a.blob),
+      displayBlob: a.displayBlob ? await encode(a.displayBlob) : undefined,
       preview: await encode(a.preview),
     });
   }
@@ -77,27 +78,38 @@ export async function restoreBackup(file) {
       ...a,
       id,
       blob: readData(a.blob),
+      displayBlob: a.displayBlob ? readData(a.displayBlob) : undefined,
       preview: readData(a.preview),
     });
   }
   for (const a of assets) {
-    const img = await decode(a.blob, 64);
+    const img = await decode(a.displayBlob || a.blob, 64);
     img.close?.();
     const preview = await decode(a.preview, 64);
     preview.close?.();
   }
   const projects = data.projects.map((p) => {
     safeProject(p);
-    if (p.items.some((i) => !map.has(i.assetId)))
+    if (assetIds(p).some((id) => !map.has(id)))
       throw Error("백업에 필요한 사진이 빠져 있어요.");
     return {
       ...p,
       id: crypto.randomUUID(),
       title: p.title + " (복원)",
+      stickers: (p.stickers || []).map((s) => ({
+        ...s,
+        id: crypto.randomUUID(),
+        assetId: s.assetId ? map.get(s.assetId) : undefined,
+      })),
       items: p.items.map((i) => ({
         ...i,
         id: crypto.randomUUID(),
         assetId: map.get(i.assetId),
+        stickers: (i.stickers || []).map((s) => ({
+          ...s,
+          id: crypto.randomUUID(),
+          assetId: s.assetId ? map.get(s.assetId) : undefined,
+        })),
       })),
       updatedAt: Date.now(),
     };

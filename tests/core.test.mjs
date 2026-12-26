@@ -8,6 +8,8 @@ import {
   cropRect,
   localDate,
   safeProject,
+  assetIds,
+  MODES,
 } from "../src/core.js";
 const project = (n = 6, extra = {}) =>
   createProject(
@@ -15,7 +17,7 @@ const project = (n = 6, extra = {}) =>
     extra,
   );
 test("all photos are included once across motion groups at all supported counts", () => {
-  for (const motion of ["scatter", "stack", "grid"])
+  for (const motion of Object.keys(MODES))
     for (const n of [1, 2, 3, 4, 5, 6, 7, 12, 24]) {
       const p = project(n, { motion }),
         t = timeline(p),
@@ -96,4 +98,43 @@ test("projects have independent photo instances for shared assets", () => {
   assert.equal(safeProject(p), p);
   assert.throws(() => safeProject({ ...p, items: [] }));
   assert.throws(() => safeProject({ ...p, motion: "unknown" }));
+});
+
+test("stickers retain custom image references and reject malformed transforms", () => {
+  const p = project(2);
+  const sticker = {
+    id: "s",
+    kind: "star",
+    assetId: "cutout",
+    x: 0.5,
+    y: 0.5,
+    size: 0.2,
+    rotation: 0,
+    color: "#ffffff",
+  };
+  p.items[0].stickers = [sticker];
+  p.stickers = [{ ...sticker, id: "scene" }];
+  assert.deepEqual(assetIds(p), ["0", "1", "cutout"]);
+  assert.equal(safeProject(p), p);
+  p.stickers[0].size = Infinity;
+  assert.throws(() => safeProject(p));
+});
+test("legacy projects without sticker or background fields still validate", () => {
+  const p = project();
+  delete p.stickers;
+  delete p.background;
+  p.items.forEach((i) => delete i.stickers);
+  assert.equal(safeProject(p), p);
+});
+test("booth strip frames fit all ratios including four photographs", () => {
+  for (const [W, H] of [
+    [1080, 1920],
+    [1080, 1350],
+    [1080, 1080],
+  ])
+    for (let n = 1; n <= 4; n++)
+      for (let i = 0; i < n; i++) {
+        const g = layout(project(n, { motion: "strip" }), W, H, n, i);
+        assert.ok(g.y - g.h / 2 >= 0 && g.y + g.h / 2 <= H);
+      }
 });
