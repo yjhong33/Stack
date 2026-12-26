@@ -906,15 +906,17 @@ $("#restore").addEventListener("change", async (e) => {
 /* ---- actions ---- */
 const actions = {
   start: async () => {
-    await store.setSetting("intro-v1", true);
+    await store.setSetting("intro-v2", true);
     await app.go("home", { replace: true });
   },
+  enter: () => app.go("home", { replace: true }),
   skip: () => {
     S.introDone = true;
     app.render();
   },
   story: (v) => stage.turnStory(Number(v)),
   replay: async () => {
+    S.opener = false;
     await app.go("intro");
     prepare(S.sample);
     stage.showIntro();
@@ -1448,12 +1450,15 @@ async function initialize() {
     await refresh();
     if (isNative()) S.access = await native.photoAccess().catch(() => "");
     const hash = location.hash.slice(1),
-      seen = await store.getSetting("intro-v1");
+      seen = await store.getSetting("intro-v2");
     S.route = !seen
       ? "intro"
       : ["library", "settings", "privacy"].includes(hash)
         ? hash
         : "home";
+    // Later launches open on the story's first scene, then go to the templates.
+    S.opener = S.route === "home" && !calm();
+    if (S.opener) S.route = "intro";
     history.replaceState({ route: S.route }, "", "#" + S.route);
     app.render();
     demos();

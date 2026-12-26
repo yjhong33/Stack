@@ -561,6 +561,8 @@ export function showIntro() {
   const step = (n) => {
     if (S.route !== "intro" || S.introDone) return;
     introTime = clamp((n - introFrom) / 1000, 0, END);
+    if (S.opener && introTime >= SCENES[1] - 0.05)
+      return app.go("home", { replace: true });
     if (introTime >= END) {
       S.introDone = true;
       return app.render();

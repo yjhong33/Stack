@@ -102,6 +102,15 @@ const { open, photos, assert } = require("./helpers.cjs");
     return seen.size;
   });
   assert.ok(frames >= 6, "steps while enlarging: " + frames);
+  // Later launches play only the first scene, then open the templates.
+  await page.goto(url + "#home");
+  await page.reload();
+  await page.waitForSelector('[data-a="enter"]');
+  assert.equal(await page.locator(".story").count(), 0);
+  await page.waitForSelector(".home", { timeout: 6000 });
+  await page.reload();
+  await tap("enter");
+  await page.waitForSelector(".home", { timeout: 1500 });
   t.clean();
   await t.browser.close();
   console.log("story: PASS", JSON.stringify({ zoomSteps: frames }));

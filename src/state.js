@@ -34,6 +34,7 @@ export const S = {
     globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
     false,
   introScene: 0,
+  opener: false, // only the first scene, on later launches
   installable: false,
   access: "", // iOS photo access
   sample: null,

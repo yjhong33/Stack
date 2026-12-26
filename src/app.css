@@ -545,6 +545,10 @@ canvas:focus-visible {
 .intro .right {
   right: 0;
 }
+.intro .whole {
+  inset: 0;
+  width: 100%;
+}
 .skip-intro {
   position: absolute;
   right: 16px;

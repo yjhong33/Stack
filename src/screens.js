@@ -84,7 +84,9 @@ function intro() {
   return `<section class="page intro"><canvas data-t="reel" class="fill" role="img" aria-label="폴라로이드 사진이 쌓이고, 배치를 고르고, 날짜별로 사진을 담고, 꾸며서 한 장으로 완성하는 소개 영상"></canvas>${
     S.introDone
       ? `<div class="intro-end">${btn("start", "시작하기", "pri")}</div>`
-      : `<div class="story" aria-hidden="true">${SCENES.map((_, i) => `<span class="${i < S.introScene ? "past" : i === S.introScene ? "on" : ""}"><i data-live="1"></i></span>`).join("")}</div><p class="sr" aria-live="polite">${LINES[S.introScene]}</p>${btn("story:-1", "", "side left", 'aria-label="앞 장면"')}${btn("story:1", "", "side right", 'aria-label="다음 장면"')}${btn("skip", "건너뛰기", "txt skip-intro glass")}`
+      : S.opener
+        ? btn("enter", "", "side whole", 'aria-label="바로 시작하기"')
+        : `<div class="story" aria-hidden="true">${SCENES.map((_, i) => `<span class="${i < S.introScene ? "past" : i === S.introScene ? "on" : ""}"><i data-live="1"></i></span>`).join("")}</div><p class="sr" aria-live="polite">${LINES[S.introScene]}</p>${btn("story:-1", "", "side left", 'aria-label="앞 장면"')}${btn("story:1", "", "side right", 'aria-label="다음 장면"')}${btn("skip", "건너뛰기", "txt skip-intro glass")}`
   }</section>`;
 }
 function home() {
