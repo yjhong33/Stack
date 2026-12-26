@@ -3,7 +3,18 @@ const { open, photos, assert } = require("./helpers.cjs");
 (async () => {
   const t = await open({ hasTouch: true }),
     { page, tap } = t;
-  await page.goto(process.env.STACK_URL || "http://127.0.0.1:3001/");
+  const url = process.env.STACK_URL || "http://127.0.0.1:3001/";
+  // The first screen comes quickly even when nothing on the page is moving.
+  for (let i = 0; i < 4; i++) {
+    const c = await t.browser.newContext({ reducedMotion: "reduce" }),
+      p = await c.newPage(),
+      t0 = Date.now();
+    await p.goto(url, { waitUntil: "commit" });
+    await p.waitForSelector('[data-a="start"]', { timeout: 3000 });
+    assert.ok(Date.now() - t0 < 3000, "opens at once");
+    await c.close();
+  }
+  await page.goto(url);
   const look = () =>
       page.evaluate(() => {
         const c = document.querySelector('canvas[data-t="reel"]'),
@@ -24,7 +35,10 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("story:1");
   await t.until(async () => /날짜/.test(await line()), "third scene");
   await tap("story:-1");
-  await t.until(async () => /배치를 고르고/.test(await line()), "back one scene");
+  await t.until(
+    async () => /배치를 고르고/.test(await line()),
+    "back one scene",
+  );
   for (let i = 0; i < 4; i++) {
     if (await page.locator('[data-a="start"]').count()) break;
     await tap("story:1");

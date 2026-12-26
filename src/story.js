@@ -2,13 +2,13 @@ import { clamp, place, perScene, createProject } from "./core.js";
 import { drawScene } from "./render.js";
 import { FONTS, fontCSS } from "./fonts.js";
 
-/* The opening story, told with paper prints from start to end. A print develops
-   and more fall on it; the same prints try the layouts; a day is picked; one is
+/* The opening story, told with paper prints from start to end. Prints fall
+   into a pile; the same prints try the layouts; a day is picked; one is
    written on and coloured; and the finished page becomes one print itself. It is
    drawn by the same code as real pieces, from the bundled example photos.
    scripts/intro-video.mjs saves the very same frames as a video file. */
-export const SCENES = [0, 3.3, 7.3, 12.8, 17.9];
-export const END = 21.1;
+export const SCENES = [0, 2.6, 6.6, 12.1, 17.2];
+export const END = 20.4;
 export const LINES = [
   "",
   "배치를 고르고",
@@ -126,19 +126,9 @@ function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
   preview.photo(c, p, item, side);
   c.restore();
 }
-/** One print. `ink` writes its words from left to right, `milk` hides a photo
-    that has not developed yet. `px` keeps one drawing while the size moves. */
-function print(
-  c,
-  preview,
-  p,
-  item,
-  x,
-  y,
-  w,
-  angle,
-  { ink = 1, milk = 0, px = w } = {},
-) {
+/** One print. `ink` writes its words from left to right,
+    `px` keeps one drawing while the size moves. */
+function print(c, preview, p, item, x, y, w, angle, { ink = 1, px = w } = {}) {
   const h = w * 1.24,
     draw = (v) => {
       const t = preview.tile(p, v, px, {
@@ -160,11 +150,6 @@ function print(
     c.clip();
     draw(item);
     c.restore();
-  }
-  if (milk > 0) {
-    c.globalAlpha *= milk;
-    c.fillStyle = "#cfc9b8";
-    c.fillRect(-w * 0.446, -h / 2 + w * 0.054, w * 0.892, w * 0.892);
   }
   c.restore();
 }
@@ -276,12 +261,12 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     tip = U * 0.052,
     ui = `700 ${U * 0.074}px ${FONTS.clean.family}, sans-serif`,
     pile = { ...q.base, items: q.bare, motion: "stack" },
-    mark = (t, a) =>
+    mark = (t, a, y = 0.8) =>
       words(
         c,
         "Stack",
         X,
-        room * 0.8,
+        room * y,
         U * 0.22,
         t,
         fontCSS("tail", U * 0.22),
@@ -290,12 +275,11 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       );
   sheet = Math.round(PW * 1.16);
   if (n === 0) {
-    // A print rises, its photo develops, and the others fall on top of it.
-    const near = mix(1.62, 1.38, smooth((u - 1.55) / 0.7)),
-      come = spring(u + 0.12, 5.5);
+    // The very first frame already shows a photo and the name. More fall on it.
+    const near = mix(1.6, 1.38, smooth((u - 0.5) / 0.7));
     q.bare.forEach((item, i) => {
       const g = place(pile, PW, PH, 6, i),
-        f = i ? (u - 1.6 - (i - 1) * 0.17) / 0.34 : 1;
+        f = i ? (u - 0.55 - (i - 1) * 0.17) / 0.34 : 1;
       if (f <= 0) return;
       const e = 1 - Math.pow(1 - clamp(f, 0, 1), 3),
         from = i % 2 ? 1 : -1;
@@ -305,18 +289,13 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         pile,
         item,
         X + (g.x - PW / 2) * near + from * (1 - e) * W * 0.75,
-        PY * 1.06 +
-          (g.y - PH / 2) * near +
-          (i ? (1 - e) * -room * 0.16 : (1 - come) * room * 0.5),
+        PY * 1.06 + (g.y - PH / 2) * near - (1 - e) * room * 0.16,
         g.w * near * (1 + (1 - e) * 0.25),
-        g.angle + from * (1 - e) * 0.5 + (i ? 0 : (1 - come) * 0.3),
-        {
-          milk: i ? 0 : 1 - smooth((u - 0.35) / 1.15),
-          px: Math.round(g.w * 1.62),
-        },
+        g.angle + from * (1 - e) * 0.5,
+        { px: Math.round(g.w * 1.62) },
       );
     });
-    mark(u - 1.95);
+    mark(9, 1, 0.725);
     return;
   }
   words(
@@ -330,7 +309,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   );
   if (n === 1) {
     // A page slides under the pile, and each tapped layout moves the prints.
-    if (u < 0.25) mark(9, 1 - u / 0.25);
+    if (u < 0.25) mark(9, 1 - u / 0.25, 0.725);
     const at = LAYOUTS.findLastIndex(([, s]) => u >= s),
       of = (i) => ({ ...pile, motion: LAYOUTS[i][0] }),
       p = of(at),

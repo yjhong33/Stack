@@ -51,14 +51,31 @@ export async function decode(blob, max = 1600) {
     }
   }
 }
+/** Browsers encode when idle, which can take seconds on a still screen. After a
+    short wait the picture is encoded right away instead. */
 export const canvasBlob = (canvas, type = "image/jpeg", q = 0.88) =>
-  new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(Error("이미지를 만들지 못했어요."))),
-      type,
-      q,
-    ),
-  );
+  new Promise((resolve, reject) => {
+    const done = (b) => {
+      clearTimeout(late);
+      if (b) resolve(b);
+      else reject(Error("이미지를 만들지 못했어요."));
+    };
+    const late = setTimeout(() => {
+      try {
+        const [head, data] = canvas.toDataURL(type, q).split(","),
+          text = atob(data),
+          bytes = new Uint8Array(text.length);
+        for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+        done(
+          bytes.length &&
+            new Blob([bytes], { type: head.slice(5).split(";")[0] }),
+        );
+      } catch (e) {
+        reject(e);
+      }
+    }, 120);
+    canvas.toBlob(done, type, q);
+  });
 export async function importPhotos(
   files,
   { progress = () => {}, signal } = {},
@@ -117,8 +134,7 @@ export async function sampleAssets() {
   const response = await fetch("./assets/sample-sheet.png");
   if (!response.ok) throw Error("예시 사진을 불러오지 못했어요.");
   const sheet = await decode(await response.blob(), 1600);
-  const assets = [];
-  for (let i = 0; i < 6; i++) {
+  const cut = async (_, i) => {
     const c = document.createElement("canvas");
     c.width = c.height = 512;
     c.getContext("2d").drawImage(
@@ -133,7 +149,7 @@ export async function sampleAssets() {
       512,
     );
     const blob = await canvasBlob(c, "image/jpeg", 0.95);
-    assets.push({
+    return {
       id: "stack-sample-" + i,
       blob,
       preview: blob,
@@ -142,8 +158,9 @@ export async function sampleAssets() {
       sample: true,
       width: 512,
       height: 512,
-    });
-  }
+    };
+  };
+  const assets = await Promise.all(Array.from({ length: 6 }, cut));
   sheet.close?.();
   return assets;
 }
