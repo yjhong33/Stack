@@ -1,38 +1,36 @@
-const icons = {
-  crop: '<path d="M6 3v15h15M3 6h15v15"/>',
-  copy: '<rect x="7" y="7" width="14" height="14" rx="2"/><path d="M17 7V3H3v14h4"/>',
-  back: '<path d="m14 6-6 6 6 6"/>',
-  next: '<path d="m10 6 6 6-6 6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  check: '<path d="m5 12 4 4 10-10"/>',
-  close: '<path d="m6 6 12 12M6 18 18 6"/>',
-  play: '<path d="m8 5 11 7-11 7Z"/>',
-  pause: '<path d="M9 5v14M15 5v14"/>',
-  photo:
-    '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 3 4-6 5 7"/>',
+const paths = {
+  back: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  close: "M6 6l12 12M18 6L6 18",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12",
+  redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12",
+  play: "M8 5l11 7-11 7z",
+  pause: "M8 5v14M16 5v14",
+  photos: "M4 7h13v13H4zM7 7V4h13v13h-3M4 16l4-4 5 5",
+  layout: "M4 4h7v10H4zM13 10h7v10h-7z",
+  frame: "M5 3h14v18H5zM8 6h8v9H8z",
+  look: "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7",
+  text: "M5 7V4h14v3M12 4v16M9 20h6",
+  sticker: "M5 4h14v10l-6 6H5zM13 20v-6h6",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  bg: "M4 4h16v16H4zM4 16l5-5 11 9M14 13l2-2 4 4",
   theme:
-    '<circle cx="12" cy="12" r="9"/><path d="M12 3c5 0 2 8-1 8s-3 5 1 5 2 5 0 5"/><path d="M7 8h.01M6 13h.01M10 6h.01"/>',
-  text: '<path d="m3 19 6-14 6 14M5 14h8M17 12c5-3 5 4 0 4-3 0-3-4 0-4m3 0v7"/>',
-  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"/>',
-  heart: '<path d="M12 20S2 14 3 8c1-5 7-4 9 0 2-4 8-5 9 0 1 6-9 12-9 12Z"/>',
-  save: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
-  undo: '<path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12"/>',
-  redo: '<path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/>',
+    "M12 3a9 9 0 0 0 0 18c2 0 2-2 1-3s0-3 2-3h3a3 3 0 0 0 3-3c0-5-4-9-9-9zM8 10v.01M12 7v.01M16 10v.01",
   settings:
-    '<path d="m9 3-1 3-3 1-2 4 2 3v4l4 3 3-1 4 1 3-3v-4l2-3-2-4-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/>',
-  library:
-    '<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M7 7V4h10v3M8 12h8"/>',
-  shield:
-    '<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m8 12 3 3 5-6"/>',
-  signal: '<path d="M5 17v3M10 12v8M15 7v13M20 3v17"/>',
-  battery:
-    '<rect x="2" y="6" width="18" height="12" rx="3"/><path d="M23 10v4M5 9h12v6H5Z"/>',
-  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  trash: '<path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/>',
-  shuffle:
-    '<path d="M3 5h3l12 14h3m-4-4 4 4-4 3M3 19h3l4-5m4-4 4-5h3m-4-3 4 3-4 4"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
+    "M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  library: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  calendar: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
+  picture: "M4 4h16v16H4zM4 16l5-5 5 5M13 14l2-2 5 5",
+  sample: "M12 3l2.5 6 6.5.5-5 4 1.6 6.5L12 16.5l-5.6 3.5L8 13.5l-5-4 6.5-.5z",
+  paste: "M9 4h6v3H9zM8 5H5v16h14V5h-3M9 13h6M12 10v6",
+  up: "M5 15l7-7 7 7",
+  down: "M5 9l7 7 7-7",
+  left: "M4 4v6h6M4 10a8 8 0 1 1 1 7",
+  right: "M20 4v6h-6M20 10a8 8 0 1 0-1 7",
+  expand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
 };
-export function icon(name) {
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.photo}</svg>`;
-}
+export const icon = (name, size = 22) =>
+  `<svg class="i ${name}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;

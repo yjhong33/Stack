@@ -28,21 +28,31 @@ export async function pasteSticker() {
     "복사한 이미지가 없어요. 사진에서 피사체나 이미지를 먼저 복사해 주세요.",
   );
 }
-export async function nativePhotos(month = "") {
-  if (!Capacitor.isNativePlatform()) return null;
-  const result = await bridge.choosePhotos({ month });
-  return result.photos.map((p) => {
-    const blob = dataBlob(p.data, p.type);
-    return {
-      id: crypto.randomUUID(),
-      name: p.name || "사진",
-      blob,
-      preview: p.preview ? dataBlob(p.preview, "image/jpeg") : blob,
-      displayBlob: p.display ? dataBlob(p.display, "image/jpeg") : undefined,
-      width: p.width,
-      height: p.height,
-      date: p.date || null,
-      importedAt: Date.now(),
-    };
-  });
+/* Photo library access (iOS only). Nothing here runs before the person
+   chooses "날짜별로 찾기", and only chosen originals are read. */
+export const photoAccess = async () => (await bridge.photoStatus()).status;
+export const requestPhotoAccess = async () =>
+  (await bridge.requestPhotos()).status;
+export const managePhotoAccess = () => bridge.managePhotos();
+export const openSettings = () => bridge.openSettings();
+export const listMonth = (month) => bridge.listPhotos({ month });
+export async function photoThumbnail(id, size) {
+  const { data } = await bridge.photoThumbnail({ id, size });
+  return data ? dataBlob(data, "image/jpeg") : null;
+}
+export async function loadPhoto(id) {
+  const p = await bridge.loadPhoto({ id }),
+    blob = dataBlob(p.data, p.type);
+  return {
+    id: crypto.randomUUID(),
+    name: p.name || "사진",
+    blob,
+    preview: p.preview ? dataBlob(p.preview, "image/jpeg") : blob,
+    displayBlob: p.display ? dataBlob(p.display, "image/jpeg") : undefined,
+    width: p.width,
+    height: p.height,
+    date: p.date || null,
+    time: p.time || null,
+    importedAt: Date.now(),
+  };
 }

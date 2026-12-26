@@ -78,6 +78,123 @@ export const BACKGROUNDS = {
   "#222323": "차콜",
   "#e9cfc8": "로즈",
 };
+// Look 2 card styles. Theme ids stay the same as schema 1 so older backups keep working.
+export const STYLES = {
+  classic: {
+    name: "Paper",
+    family: "paper",
+    bg: "#e9e3d5",
+    card: "#f8f4ea",
+    ink: "#39322b",
+    look: "warm",
+    note: "즉석사진 여백과 종이 결, 따뜻한 색",
+  },
+  noir: {
+    name: "Film",
+    family: "film",
+    bg: "#26272a",
+    card: "#111112",
+    ink: "#f6e6b4",
+    look: "mono",
+    note: "필름 구멍과 컷 번호, 흑백",
+  },
+  travel: {
+    name: "Travel",
+    family: "travel",
+    bg: "#c9b896",
+    card: "#f6efdf",
+    ink: "#24425c",
+    look: "fade",
+    note: "항공우편 테두리와 테이프, 바랜 색",
+  },
+  cherry: {
+    name: "Cherry",
+    family: "cherry",
+    bg: "#7a1c31",
+    card: "#fbf4e8",
+    ink: "#8a1f37",
+    look: "orig",
+    note: "물결 테두리와 부스 커튼, 원본 색",
+  },
+  soft: {
+    name: "Soft",
+    family: "paper",
+    bg: "#ead9dc",
+    card: "#fffaf4",
+    ink: "#5a4550",
+    look: "fade",
+    note: "연한 분홍 바탕과 바랜 색",
+  },
+  archive: {
+    name: "Archive",
+    family: "tape",
+    bg: "#b9aa8e",
+    card: "#ddc9a3",
+    ink: "#493b2d",
+    look: "warm",
+    note: "크라프트지와 종이 테이프, 따뜻한 색",
+  },
+  blue: {
+    name: "Blue",
+    family: "paper",
+    bg: "#263e53",
+    card: "#dfe9f0",
+    ink: "#294b69",
+    look: "orig",
+    note: "푸른 밤 바탕과 흰 여백, 원본 색",
+  },
+  birthday: {
+    name: "Birthday",
+    family: "party",
+    bg: "#f0d9d2",
+    card: "#fffaf0",
+    ink: "#813e47",
+    look: "orig",
+    note: "물결 테두리와 색종이, 원본 색",
+  },
+};
+export const LOOKS = {
+  orig: { name: "원본", filter: "" },
+  warm: {
+    name: "따뜻하게",
+    filter: "saturate(.88) contrast(.97) sepia(.16) brightness(1.02)",
+  },
+  fade: {
+    name: "바랜 색",
+    filter: "saturate(.62) contrast(.86) brightness(1.07)",
+  },
+  mono: { name: "흑백", filter: "grayscale(1) contrast(1.12)" },
+};
+const STICKER_KINDS = [
+  "star",
+  "heart",
+  "sparkle",
+  "flower",
+  "tape",
+  "moon",
+  "smile",
+  "bow",
+  "cherry",
+  "cloud",
+  "bolt",
+  "leaf",
+];
+export const isLook2 = (p) => p.look === 2;
+/** The filter name used when a photo has no filter of its own. */
+export const defaultLook = (p) =>
+  p.filter > 0 ? STYLES[p.theme].look : "orig";
+/** CSS-style filter text for one photo; evaluated on pixels, never by ctx.filter. */
+export function filterFor(p, item) {
+  if (item.filter) return LOOKS[item.filter].filter;
+  if (isLook2(p)) return LOOKS[defaultLook(p)].filter;
+  return p.filter >= 0.5
+    ? THEMES[p.theme].filter
+    : p.filter > 0
+      ? "saturate(.92) contrast(.98)"
+      : "";
+}
+export const fontFor = (p, item) => item.font || p.font;
+export const captionFor = (p, item) => item.caption || p.caption || "";
 export function assetIds(p) {
   return [
     ...new Set(
@@ -107,17 +224,7 @@ export function validateStickers(stickers) {
       Math.abs(s.rotation) > Math.PI * 8 ||
       (s.assetId && typeof s.assetId !== "string") ||
       !/^#[0-9a-f]{6}$/i.test(s.color || "#342e29") ||
-      (!s.assetId &&
-        ![
-          "star",
-          "heart",
-          "sparkle",
-          "flower",
-          "tape",
-          "moon",
-          "smile",
-          "bow",
-        ].includes(s.kind))
+      (!s.assetId && !STICKER_KINDS.includes(s.kind))
     )
       throw Error("스티커 정보가 올바르지 않아요.");
   }
@@ -128,6 +235,7 @@ export function createProject(assets = [], extra = {}) {
   return {
     id: crypto.randomUUID(),
     schema: 1,
+    look: 2,
     title: "나의 작은 기록",
     motion: "scatter",
     theme: "classic",
@@ -153,12 +261,15 @@ export function createProject(assets = [], extra = {}) {
     ...extra,
   };
 }
+export function perScene(p) {
+  if (p.motion === "grid") return 4;
+  if (p.motion === "strip") return isLook2(p) ? 8 : 4;
+  if (p.motion === "scatter") return 6;
+  return Math.max(1, p.items.length);
+}
+export const sceneOf = (p, index) => Math.floor(index / perScene(p));
 export function timeline(p) {
-  const per = ["grid", "strip"].includes(p.motion)
-    ? 4
-    : p.motion === "scatter"
-      ? 6
-      : Math.max(1, p.items.length);
+  const per = perScene(p);
   const groups = [];
   let start = 0;
   for (let i = 0; i < p.items.length; i += per) {
@@ -248,6 +359,106 @@ export function layout(p, W, H, count, index) {
   );
   return { x, y, w, h, angle };
 }
+const rnd = (n) => {
+  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return (v - Math.floor(v)) * 2 - 1;
+};
+/** Look 2 arrangement. Deterministic, so preview and saved files match. */
+export function layout2(p, W, H, n, i) {
+  const seed = (p.seed || 0) * 53,
+    wide = W / H > 0.7;
+  if (p.motion === "strip") {
+    const cols = n > 1 ? 2 : 1,
+      rows = Math.ceil(n / cols),
+      col = Math.floor(i / rows),
+      row = i % rows,
+      w = Math.min(
+        W * (cols === 1 ? 0.5 : 0.42),
+        (H * 0.86) / (rows * 1.1 + 0.12),
+      ),
+      side = cols === 1 ? 0 : col ? 1 : -1,
+      angle = side > 0 ? 0.035 : -0.03,
+      cx = W / 2 + side * w * 0.56,
+      cy = H / 2 + side * H * 0.018,
+      dy = (row - (rows - 1) / 2) * w * 1.1;
+    return {
+      w,
+      h: w * 1.1,
+      x: cx - Math.sin(angle) * dy,
+      y: cy + Math.cos(angle) * dy,
+      angle,
+      strip: {
+        cx,
+        cy,
+        rows: col ? n - rows : rows,
+        all: rows,
+        first: row === 0,
+      },
+    };
+  }
+  let w,
+    x,
+    y,
+    angle = 0;
+  if (p.motion === "stack") {
+    w = Math.min(W * 0.74, H * 0.6);
+    x = W / 2 + rnd(i + 3 + seed) * W * 0.045;
+    y = H / 2 + rnd(i + 40 + seed) * H * 0.03;
+    angle = i === n - 1 ? -0.035 : rnd(i + 9 + seed) * 0.17;
+  } else if (p.motion === "grid") {
+    if (n <= 2 && !wide) {
+      w = Math.min(W * 0.62, H * 0.37);
+      x = W / 2;
+      y = H / 2 + (n === 1 ? 0 : (i ? 1 : -1) * w * 0.655);
+    } else {
+      w = n === 1 ? Math.min(W * 0.7, H * 0.6) : Math.min(W * 0.44, H * 0.365);
+      x =
+        n === 1 || (n === 3 && i === 2)
+          ? W / 2
+          : W / 2 + (i % 2 ? 1 : -1) * w * 0.525;
+      y = n <= 2 ? H / 2 : H / 2 + (i < 2 ? -1 : 1) * w * 0.655;
+    }
+  } else if (n === 1) {
+    w = Math.min(W * 0.74, H * 0.6);
+    x = W / 2;
+    y = H / 2;
+    angle = -0.035;
+  } else if (n === 2) {
+    w = Math.min(W * 0.56, H * 0.4);
+    x = W * (i ? 0.64 : 0.36);
+    y = H * (i ? 0.68 : 0.32);
+    angle = i ? 0.05 : -0.06;
+  } else {
+    const cols = wide ? 3 : 2,
+      rows = Math.ceil(n / cols),
+      col = i % cols,
+      row = Math.floor(i / cols),
+      last = Math.min(cols, n - row * cols);
+    w = Math.min((W * 0.87) / cols, (H * 0.9) / rows / 1.22);
+    x =
+      W / 2 + (col - (last - 1) / 2) * w * 1.03 + rnd(i + 1 + seed) * w * 0.035;
+    y =
+      H / 2 +
+      (row - (rows - 1) / 2) * w * 1.2 +
+      rnd(i + 21 + seed) * w * 0.05 +
+      (col ? w * 0.035 : -w * 0.035);
+    angle = rnd(i + 5 + seed) * 0.1;
+  }
+  const h = w * 1.24,
+    s = Math.abs(Math.sin(angle)),
+    c = Math.cos(angle),
+    mx = (w * c + h * s) / 2 + 2,
+    my = (w * s + h * c) / 2 + 2;
+  return {
+    x: clamp(x, mx, W - mx),
+    y: clamp(y, my, H - my),
+    w,
+    h,
+    angle,
+  };
+}
+export const place = (p, W, H, n, i) =>
+  isLook2(p) ? layout2(p, W, H, n, i) : layout(p, W, H, n, i);
 export function cropRect(sw, sh, size, crop = { zoom: 1, x: 0, y: 0 }) {
   const zoom = clamp(Number(crop.zoom) || 1, 1, 5),
     scale = Math.max(size / sw, size / sh) * zoom,
@@ -297,9 +508,16 @@ export function safeProject(p) {
     throw Error("작업 설정이 올바르지 않아요.");
   if (p.background !== undefined && !Object.hasOwn(BACKGROUNDS, p.background))
     throw Error("배경 정보가 올바르지 않아요.");
+  if (p.look !== undefined && p.look !== 2)
+    throw Error("지원하지 않는 작업 형식이에요.");
   validateStickers(p.stickers);
   for (const i of p.items) {
     validateStickers(i.stickers);
+    if (
+      (i.filter && !Object.hasOwn(LOOKS, i.filter)) ||
+      (i.font && !["hand", "clean"].includes(i.font))
+    )
+      throw Error("사진 편집 정보가 올바르지 않아요.");
     if (
       !i.crop ||
       !Number.isFinite(i.crop.zoom) ||

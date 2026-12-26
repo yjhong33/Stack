@@ -1,12 +1,12 @@
 import exifr from "exifr";
 import { localDate, createProject } from "./core.js";
 export const SAMPLE_NAMES = [
-  "cafe day ♡",
-  "Copenhagen",
-  "flowers for you",
-  "with my friends",
-  "slow evening",
-  "little moments",
+  "느린 아침",
+  "코펜하겐",
+  "꽃 한 다발",
+  "우리",
+  "저녁 바다",
+  "골목 자전거",
 ];
 export async function decode(blob, max = 1600) {
   let image;
@@ -81,7 +81,8 @@ export async function importPhotos(
             reviveValues: true,
           })) || {};
       } catch {}
-      const date = localDate(meta.DateTimeOriginal || meta.CreateDate);
+      const taken = meta.DateTimeOriginal || meta.CreateDate,
+        date = localDate(taken);
       const c = document.createElement("canvas");
       const r = Math.min(1, 360 / Math.max(decoded.width, decoded.height));
       c.width = Math.max(1, Math.round(decoded.width * r));
@@ -94,6 +95,9 @@ export async function importPhotos(
         preview,
         name: file.name.slice(0, 160),
         date,
+        time: date
+          ? `${String(taken.getHours()).padStart(2, "0")}:${String(taken.getMinutes()).padStart(2, "0")}`
+          : null,
         width: decoded.width,
         height: decoded.height,
         importedAt: Date.now(),
@@ -162,6 +166,7 @@ export async function migrateLegacy(old) {
     }
     if (!refs.length) continue;
     const p = createProject(refs, {
+      look: undefined,
       title: entry.name || "이전 작업",
       motion: entry.draft.mode || "scatter",
       theme: entry.draft.theme === "soft" ? "soft" : "classic",

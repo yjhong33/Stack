@@ -1,29 +1,37 @@
 import { Capacitor } from "@capacitor/core";
 export const isNative = () => Capacitor.isNativePlatform();
-export async function shareFile(blob, name) {
+const base64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result.split(",")[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+/** Opens the system share sheet. Returns false when sharing is unavailable. */
+export async function shareFiles(files) {
   if (isNative()) {
     const [{ Filesystem, Directory }, { Share }] = await Promise.all([
       import("@capacitor/filesystem"),
       import("@capacitor/share"),
     ]);
-    const data = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result.split(",")[1]);
-      r.onerror = () => reject(r.error);
-      r.readAsDataURL(blob);
-    });
-    const result = await Filesystem.writeFile({
-      path: name,
-      data,
-      directory: Directory.Cache,
-    });
-    await Share.share({ title: "Stack", url: result.uri });
+    const uris = [];
+    for (const { blob, name } of files)
+      uris.push(
+        (
+          await Filesystem.writeFile({
+            path: name,
+            data: await base64(blob),
+            directory: Directory.Cache,
+          })
+        ).uri,
+      );
+    await Share.share({ title: "Stack", files: uris });
     return true;
   }
-  const file = new File([blob], name, { type: blob.type });
-  if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: "Stack" });
-    return true;
-  }
-  return false;
+  const list = files.map(
+    ({ blob, name }) => new File([blob], name, { type: blob.type }),
+  );
+  if (!navigator.canShare?.({ files: list })) return false;
+  await navigator.share({ files: list, title: "Stack" });
+  return true;
 }

@@ -2,16 +2,17 @@
 
 사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 승인한 차콜 UI에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
 
-- [구현 범위와 구조](docs/APP_V1.md)
+- [리디자인 1.1 설계](docs/REDESIGN_V2.md)
+- [1.0 구현 범위와 구조](docs/APP_V1.md)
 - [검증 기록](docs/VERIFICATION.md)
 - [iPhone에서 빌드하기](docs/IOS_APP.md)
 
 ## Mac에서 Xcode로 열기
 
-현재 실제 앱 코드는 [`feat/stack-app-v1` 브랜치](https://github.com/yjhong33/Stack/tree/feat/stack-app-v1)에 있습니다. 브랜치 페이지에서 **Code → Download ZIP**으로 받거나, 아래 명령으로 해당 브랜치를 복제합니다. Private 저장소이므로 GitHub 로그인과 접근 권한이 필요합니다.
+리디자인한 앱(1.1)은 [`claude/stack-redesign-v2` 브랜치](https://github.com/yjhong33/Stack/tree/claude/stack-redesign-v2)에 있습니다. 리디자인 전 앱은 `feat/stack-app-v1`에 그대로 있습니다. 브랜치 페이지에서 **Code → Download ZIP**으로 받거나, 아래 명령으로 해당 브랜치를 복제합니다. Private 저장소이므로 GitHub 로그인과 접근 권한이 필요합니다.
 
 ```sh
-git clone --branch feat/stack-app-v1 https://github.com/yjhong33/Stack.git
+git clone --branch claude/stack-redesign-v2 https://github.com/yjhong33/Stack.git
 cd Stack
 npm ci
 npm run ios
@@ -72,6 +73,6 @@ Mac/Xcode가 필요합니다. 웹/PWA의 Chromium 검증과 iPhone 실기 검증
 
 ## 기술과 자산
 
-HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, UI는 `src/app.js`입니다.
+HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, 상태·동작은 `src/app.js`, 화면은 `src/screens.js`, 캔버스와 손동작은 `src/stage.js`, 사진 고르기는 `src/picker.js`입니다.
 
 UI UX Pro Max의 다크 톤·터치·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진은 생성 이미지이며, 한글·영문 손글씨는 SIL OFL의 Nanum Pen Script를 사용합니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 참고 앱 Lookback의 파일·브랜드·사용자 데이터를 복사하지 않았습니다.

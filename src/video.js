@@ -41,22 +41,30 @@ export function recordingType() {
     ].find((x) => MediaRecorder.isTypeSupported(x)) || null
   );
 }
-export async function exportImage(
+/** One PNG for every scene, in order, so no photo is left out. */
+export async function exportImages(
   p,
   getAsset,
-  { quality = "1080", signal } = {},
+  { quality = "1080", signal, progress = () => {} } = {},
 ) {
-  const [width, height] = outputSize(p, quality);
+  const [width, height] = outputSize(p, quality),
+    count = timeline(p).groups.length,
+    blobs = [];
   const session = await createSession(p, getAsset, { width, signal });
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
   try {
-    if (signal?.aborted) throw abort();
-    const c = document.createElement("canvas");
-    c.width = width;
-    c.height = height;
-    session.draw(c);
-    return await canvasBlob(c, "image/png");
+    for (let scene = 0; scene < count; scene++) {
+      if (signal?.aborted) throw abort();
+      session.draw(c, Infinity, { scene });
+      blobs.push(await canvasBlob(c, "image/png"));
+      progress((scene + 1) / count);
+    }
+    return blobs;
   } finally {
     session.close();
+    c.width = c.height = 1;
   }
 }
 export async function exportVideo(

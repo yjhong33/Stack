@@ -1,6 +1,6 @@
-# Stack 리디자인 v2 설계 (승인 대기)
+# Stack 리디자인 v2 설계 (승인됨 · 구현됨)
 
-기준: `feat/stack-app-v1` 커밋 `1dd5b16`. 이 문서는 설계이며 앱 코드는 아직 바뀌지 않았다.
+기준: `feat/stack-app-v1` 커밋 `1dd5b16`. 사진 고르기는 A안(모아 보기 격자가 첫 화면)으로 승인받아 `claude/stack-redesign-v2`에 구현했다. 1장의 진단은 바꾸기 전 앱을 말한다. 구현 후 검증은 [VERIFICATION.md](VERIFICATION.md) 맨 위에 있다.
 시안: <https://claude.ai/artifact/4PNwTsmcWWYqDxauDVRxeh> (비공개)
 
 ## 1. 현재 앱 진단
