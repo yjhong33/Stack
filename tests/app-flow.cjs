@@ -19,15 +19,41 @@ const probe = (file) =>
   const t = await open(),
     { page, tap } = t;
   await t.begin();
-  const dates = Array.from(
-    { length: 7 },
-    (_, i) => `2026:12:24 1${i}:05:00`,
-  ).concat(null, "2026:11:02 08:00:00");
-  await t.add(await photos(page, dates));
-  let p = await t.saved((p) => p.items.length === 9, "imported project");
+  const files = await photos(
+    page,
+    Array.from({ length: 9 }, (_, i) => `2026:12:24 1${i}:05:00`),
+  );
+  await t.bring(files);
+  await tap("view:grid");
+  await tap("day-all:0");
+  await t.until(
+    async () => (await page.locator(".cell .n").count()) === 6,
+    "a day fills the template up to its limit",
+  );
+  await page.locator(".cell").nth(7).click();
+  assert.equal(await page.locator(".cell .n").count(), 6, "never more");
+  assert.match(await page.locator("#toast").innerText(), /6장까지/);
+  await tap("finish");
+  await t.ready();
+  let p = await t.saved((p) => p.items.length === 6, "imported project");
+  // Asking for more room lets the same piece hold more.
+  await tap("sheet:photos");
+  await tap("more-room");
+  await tap("add-photos");
+  await tap("view:grid");
+  for (let i = 0; i < 9; i++) {
+    const cell = page.locator(".cell").nth(i);
+    if (i > 5) await cell.click();
+  }
+  await tap("finish");
+  await t.ready();
+  p = await t.saved((p) => p.items.length === 9, "three more photos");
   assert.equal(p.look, 2);
   assert.equal(p.title, "12월 24일");
-  assert.match(await page.locator('[data-a="next-scene"]').innerText(), /1\/2/);
+  assert.match(
+    await page.locator('[data-a="next-scene"]').innerText(),
+    /\/\s*2/,
+  );
 
   // Theme, layout and ratio change the picture at once, and undo restores it.
   const first = await t.picture();
@@ -60,7 +86,8 @@ const probe = (file) =>
   assert.ok(p.items.slice(1).every((i) => !i.caption));
 
   // Pictures: every photo is in the saved files.
-  await tap("make:image");
+  await tap("make:video");
+  await tap("kind:image");
   await page.waitForSelector(".shots img", { timeout: 30000 });
   assert.equal(await page.locator(".shots img").count(), 3);
   const fits = () =>
@@ -100,8 +127,12 @@ const probe = (file) =>
       );
   assert.deepEqual([v.width, v.height], [1080, 1350]);
   tested(
-    parseFloat((await page.locator(".sheet h2").innerText()).split("·")[1]),
+    await page
+      .locator(".out-view video")
+      .evaluate((v) => (Number.isFinite(v.duration) ? v.duration : 0)),
   );
+  assert.ok(Number(info.format.duration) > 3);
+  assert.doesNotMatch(await page.locator(".sheet").innerText(), /mp4|png/i);
   await tap("shut");
 
   // Everything is still there after a reload.
@@ -109,7 +140,8 @@ const probe = (file) =>
   await page.waitForTimeout(800);
   await page.reload();
   await page.waitForSelector(".home");
-  await page.locator('[data-a^="open:"]').first().click();
+  await tap("go:library");
+  await page.locator('.works [data-a^="open:"]').first().click();
   await t.ready();
   assert.equal((await t.stored())[0].items[0].caption, "첫 카드");
 
@@ -141,7 +173,8 @@ const probe = (file) =>
   await t.context.setOffline(true);
   await page.reload();
   await page.waitForSelector(".home");
-  await page.locator('[data-a^="open:"]').first().click();
+  await tap("go:library");
+  await page.locator('.works [data-a^="open:"]').first().click();
   await t.ready();
   t.clean();
   await t.browser.close();

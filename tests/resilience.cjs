@@ -30,7 +30,10 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("make:video");
   await tap("cancel");
   await page.waitForSelector('[data-a="make:video"]');
-  assert.equal(await page.locator(".sheet").count(), 0);
+  await t.until(
+    async () => !(await page.locator("#app .sheet").count()),
+    "cancelled",
+  );
 
   // A bad photo is named; the good one is kept.
   await tap("sheet:photos");
@@ -49,8 +52,13 @@ const { open, photos, assert } = require("./helpers.cjs");
     /broken\.jpg/,
   );
   await page.locator("#dialog-ok").click();
+  await t.until(
+    async () => (await page.locator(".count b").innerText()) !== "3",
+    "the good photo goes in",
+  );
+  await tap("finish");
   await t.saved((p) => p.items.length === 4, "photo added");
-  await tap("shut");
+  if (await page.locator("#app .sheet").count()) await tap("shut");
 
   // Bad backups change nothing.
   await tap("back");
@@ -101,6 +109,7 @@ const { open, photos, assert } = require("./helpers.cjs");
             Object.assign(p, {
               id: "older",
               title: "예전 작업",
+              theme: "classic",
               caption: "모두 같은 문구",
               filter: 1,
               updatedAt: Date.now() + 1000,
@@ -114,7 +123,8 @@ const { open, photos, assert } = require("./helpers.cjs");
       }),
   );
   await tap("go:home");
-  await page.locator('[data-a="open:older"]').click();
+  await tap("go:library");
+  await page.locator('.works [data-a="open:older"]').click();
   await t.ready();
   const old = await t.picture();
   await tap("sheet:theme");
@@ -152,8 +162,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("delete:older");
   await page.locator("#dialog-ok").click();
   await t.until(async () => (await t.stored()).length === 1, "deleted");
-  await tap("go:home");
-  await page.locator('[data-a^="open:"]').first().click();
+  await page.locator('.works [data-a^="open:"]').first().click();
   await t.ready();
 
   // Doubled text on a small phone: controls stay on screen and usable.
@@ -177,7 +186,12 @@ const { open, photos, assert } = require("./helpers.cjs");
       document.documentElement.scrollWidth > innerWidth
         ? ["page scrolls sideways"]
         : [...document.querySelectorAll("#app button:not(.dim)")]
-            .filter((b) => !b.closest("[inert],.thumbs,.swatches,.strip"))
+            .filter(
+              (b) =>
+                !b.closest(
+                  "[inert],.thumbs,.swatches,.strip,.reel,.shelf,.fonts,.chips,.papers",
+                ),
+            )
             .filter((b) => {
               const r = b.getBoundingClientRect();
               return (

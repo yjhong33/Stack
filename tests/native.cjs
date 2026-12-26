@@ -81,7 +81,7 @@ const { open, photos, assert } = require("./helpers.cjs");
 
   // Refused: explained, with a way on.
   await page.evaluate(() => (window.answer = "denied"));
-  await tap("new");
+  await tap("use");
   assert.ok(!(await calls()).includes("requestPhotos"));
   await tap("by-date");
   await page.waitForSelector('[data-a="open-settings"]');
@@ -93,8 +93,9 @@ const { open, photos, assert } = require("./helpers.cjs");
     window.access = "granted";
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await page.waitForSelector(".cell");
-  assert.match(await page.locator(".day h2").innerText(), /12월 24일/);
+  await page.waitForSelector(".arc");
+  await tap("view:grid");
+  assert.match(await page.locator(".day h2").last().innerText(), /12월 24일/);
   await page.waitForFunction(() =>
     [...document.querySelectorAll(".cell img")].every((i) => i.naturalWidth),
   );
@@ -116,7 +117,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("finish");
   await page.waitForSelector("dialog[open]");
   await page.locator("#dialog-cancel").click();
-  assert.match(await page.locator('[data-a="finish"]').innerText(), /2장/);
+  assert.match(await page.locator(".count b").innerText(), /^2$/);
   await page.evaluate(() => (window.broken = ""));
   await tap("finish");
   await t.ready();
@@ -128,7 +129,6 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.evaluate(() => (window.access = "limited"));
   await tap("sheet:photos");
   await tap("add-photos");
-  await tap("by-date");
   await page.waitForSelector('[data-a="manage"]');
   await page.screenshot({ path: "review/native-limited.png" });
   t.clean();

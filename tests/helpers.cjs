@@ -114,28 +114,45 @@ async function open(options = {}) {
     until(async () => (await stored()).find((p) => test(p)), label);
   const ready = () =>
     page.waitForSelector('canvas[data-t="stage"][data-ready="true"]');
-  const begin = async () => {
+  const begin = async ({ guide } = {}) => {
     await page.goto(BASE);
     // With reduced motion the intro shows its last picture straight away.
     await page.waitForSelector('[data-a="skip"],[data-a="start"]');
     if (await page.locator('[data-a="skip"]').count()) await tap("skip");
     await tap("start");
     await page.waitForSelector(".home");
+    if (guide) return;
+    await tap("tour-skip"); // skipping once hides every tip
+    await page.waitForSelector(".tour", { state: "detached" });
   };
+  /** Template -> photos -> editor. */
   const sample = async () => {
-    await tap("new");
+    await tap("use");
     await tap("sample");
+    await tap("finish");
     await ready();
   };
-  const add = async (files) => {
-    await tap("new");
+  const bring = async (files) => {
+    await tap("use");
     await page.locator("#upload").setInputFiles(files);
+    await page.waitForSelector(".arc");
+  };
+  const add = async (files, n = files.length) => {
+    await bring(files);
+    if (files.length > 6) {
+      await tap("view:grid");
+      for (let i = 0; i < n; i++) await page.locator(".cell").nth(i).click();
+    } else
+      await until(
+        async () =>
+          Number(await page.locator(".count b").innerText()) === files.length,
+        "photos that all fit go in by themselves",
+      );
+    await tap("finish");
     await ready();
   };
-  /** Pixels of the live canvas, to tell whether the picture really changed. */
-  const picture = async () => {
-    await page.waitForTimeout(520);
-    return page.evaluate(() => {
+  const look = () =>
+    page.evaluate(() => {
       const c = document.querySelector('canvas[data-t="stage"]'),
         s = document.createElement("canvas");
       s.width = 60;
@@ -147,6 +164,18 @@ async function open(options = {}) {
         .getImageData(0, 0, 60, 90)
         .data.reduce((h, v) => Math.imul(h ^ v, 16777619) >>> 0, 2166136261);
     });
+
+  /** Pixels of the live canvas, to tell whether the picture really changed. */
+  const picture = async () => {
+    // Motion is springs, so wait until two looks in a row are the same.
+    await page.waitForTimeout(400);
+    let last = 0;
+    for (;;) {
+      const now = await look();
+      if (now === last) return now;
+      last = now;
+      await page.waitForTimeout(150);
+    }
   };
   const clean = () => {
     assert.deepEqual(problems, []);
@@ -164,6 +193,7 @@ async function open(options = {}) {
     begin,
     sample,
     add,
+    bring,
     picture,
     clean,
     problems,

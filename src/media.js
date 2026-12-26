@@ -1,5 +1,7 @@
 import exifr from "exifr";
 import { localDate, createProject } from "./core.js";
+/** Photos per import. They are sorted by day first and chosen afterwards. */
+const MANY = 60;
 export const SAMPLE_NAMES = [
   "느린 아침",
   "코펜하겐",
@@ -64,14 +66,14 @@ export async function importPhotos(
   const assets = [],
     errors = [];
   let total = 0;
-  for (const [i, file] of [...files].slice(0, 24).entries()) {
+  for (const [i, file] of [...files].slice(0, MANY).entries()) {
     if (signal?.aborted) throw new DOMException("취소했어요.", "AbortError");
     try {
       if (file.size > 40 * 1024 * 1024)
         throw Error("사진 한 장은 40MB까지 지원해요.");
       total += file.size;
-      if (total > 200 * 1024 * 1024)
-        throw Error("한 번에 200MB까지 가져올 수 있어요.");
+      if (total > 400 * 1024 * 1024)
+        throw Error("한 번에 400MB까지 가져올 수 있어요.");
       const decoded = await decode(file, 800);
       let meta = {};
       try {
@@ -106,9 +108,9 @@ export async function importPhotos(
     } catch (e) {
       errors.push(`${file.name}: ${e.message}`);
     }
-    progress((i + 1) / Math.min(files.length, 24));
+    progress((i + 1) / Math.min(files.length, MANY));
   }
-  if (files.length > 24) errors.push("한 번에 24장까지만 가져왔어요.");
+  if (files.length > MANY) errors.push(`한 번에 ${MANY}장까지만 가져왔어요.`);
   return { assets, errors };
 }
 export async function sampleAssets() {

@@ -1,7 +1,14 @@
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdir, copyFile, cp, writeFile, readFile } from "node:fs/promises";
+import {
+  mkdir,
+  copyFile,
+  cp,
+  writeFile,
+  readFile,
+  readdir,
+} from "node:fs/promises";
 await mkdir("dist", { recursive: true });
 await build({
   entryPoints: ["src/app.js"],
@@ -26,8 +33,8 @@ await writeFile(
       start_url: "./",
       scope: "./",
       display: "standalone",
-      background_color: "#151719",
-      theme_color: "#151719",
+      background_color: "#f4ede2",
+      theme_color: "#f4ede2",
       icons: [
         {
           src: "assets/icon-192.png",
@@ -60,11 +67,17 @@ for (const [name, path] of [
   await copyFile("node_modules/" + path, "dist/" + name);
 const packageJSON = JSON.parse(await readFile("package.json", "utf8"));
 const version = process.env.STACK_BUILD_ID || packageJSON.version;
+const fonts = (await readdir("assets/fonts"))
+  .filter((f) => !f.endsWith(".txt"))
+  .sort();
+const letters = await Promise.all(
+  fonts.map((f) => readFile("assets/fonts/" + f)),
+);
 const digest = createHash("sha256")
   .update(await readFile("dist/app.js"))
   .update(await readFile("dist/app.css"))
   .update(await readFile("assets/sample-sheet.png"))
-  .update(await readFile("assets/fonts/NanumPenScript-Regular.ttf"))
+  .update(Buffer.concat(letters))
   .update(await readFile("assets/icon.svg"))
   .digest("hex")
   .slice(0, 12);
@@ -81,7 +94,7 @@ await writeFile(
 );
 await writeFile(
   "dist/sw.js",
-  `const CACHE=${JSON.stringify(cache)};const SHELL=['./','./index.html','./app.js','./app.css','./manifest.webmanifest','./assets/sample-sheet.png','./assets/fonts/NanumPenScript-Regular.ttf','./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stack-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('./index.html'):Response.error())))});`,
+  `const CACHE=${JSON.stringify(cache)};const SHELL=['./','./index.html','./app.js','./app.css','./manifest.webmanifest','./assets/sample-sheet.png',${fonts.map((f) => `'./assets/fonts/${f}',`).join("")}'./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stack-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('./index.html'):Response.error())))});`,
 );
 await writeFile(
   "dist/_headers",

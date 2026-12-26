@@ -11,10 +11,14 @@ import {
   fontFor,
   captionFor,
   assetIds,
+  cardShape,
+  light,
 } from "./core.js";
+import { fontCSS, fontReady, fontsOf, loadFont } from "./fonts.js";
 import { applyFilter } from "./filters.js";
 import { drawSticker } from "./stickers.js";
 import { decode } from "./media.js";
+export { cardShape };
 
 /* One renderer for the live stage, thumbnails, PNG and video. A card is drawn
    once into a tile; scenes place tiles. Everything is in output pixels. */
@@ -62,33 +66,43 @@ function specks(c, w, h, color, n, size) {
     c.fillRect(rnd(i) * w, rnd(i + 900) * h, size, size);
 }
 
-/** Card proportions: height and square photo box, as fractions of the width. */
-export function cardShape(p, item, strip = false) {
-  if (!isLook2(p))
-    return item.frame
-      ? { h: 1.24, box: [0.052, 0.052, 0.896], text: 1.138 }
-      : { h: 1, box: [0, 0, 1], text: 0 };
-  if (strip) return { h: 1.1, box: [0.07, 0.07, 0.86], text: 1.02 };
-  if (!item.frame) return { h: 1.24, box: [0, 0.12, 1], text: 0 };
-  return {
-    paper: { h: 1.24, box: [0.055, 0.055, 0.89], text: 1.09 },
-    tape: { h: 1.24, box: [0.055, 0.055, 0.89], text: 1.09 },
-    film: { h: 1.24, box: [0.07, 0.125, 0.86], text: 1.068 },
-    travel: { h: 1.24, box: [0.075, 0.075, 0.85], text: 1.065 },
-    cherry: { h: 1.24, box: [0.075, 0.075, 0.85], text: 1.065 },
-    party: { h: 1.24, box: [0.075, 0.075, 0.85], text: 1.065 },
-  }[STYLES[p.theme].family];
-}
-function drawPhoto(c, item, source, x, y, s, radius = 0) {
+const cardColor = (p, item, number) => {
+  const { cards, card } = STYLES[p.theme];
+  return (
+    item.tint || p.tint || (cards ? cards[(number - 1) % cards.length] : card)
+  );
+};
+/** Writing keeps its theme colour until a card colour makes it hard to read. */
+const inkOn = (p, item, card) => {
+  const ink = STYLES[p.theme].ink;
+  if (Math.abs(light(card) - light(ink)) > 0.42) return ink;
+  return light(card) > 0.5 ? "#2b2420" : "#fff6e4";
+};
+function drawPhoto(c, item, source, x, y, w, h = w, radius = 0) {
   c.save();
   c.beginPath();
-  if (radius) c.roundRect(x, y, s, s, radius);
-  else c.rect(x, y, s, s);
+  if (radius) c.roundRect(x, y, w, h, radius);
+  else c.rect(x, y, w, h);
   c.clip();
+  if (item.ghost) {
+    c.fillStyle = "rgba(60,48,40,.13)";
+    c.fillRect(x, y, w, h);
+    c.strokeStyle = "rgba(60,48,40,.5)";
+    c.lineWidth = w * 0.018;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x + w * 0.42, y + h / 2);
+    c.lineTo(x + w * 0.58, y + h / 2);
+    c.moveTo(x + w / 2, y + h / 2 - w * 0.08);
+    c.lineTo(x + w / 2, y + h / 2 + w * 0.08);
+    c.stroke();
+    c.restore();
+    return;
+  }
   c.fillStyle = "#8a8782";
-  c.fillRect(x, y, s, s);
+  c.fillRect(x, y, w, h);
   if (source) {
-    const r = cropRect(source.width, source.height, s, item.crop);
+    const r = cropRect(source.width, source.height, w, item.crop, h);
     c.imageSmoothingQuality = "high";
     c.drawImage(source, x + r.x, y + r.y, r.w, r.h);
   }
@@ -97,17 +111,14 @@ function drawPhoto(c, item, source, x, y, s, radius = 0) {
 function drawCaption(c, p, item, ink, x, y, size, max, min = 0.4) {
   const text = captionFor(p, item);
   if (!text) return;
-  const clean = fontFor(p, item) === "clean";
   c.fillStyle = ink;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  let f = size;
+  let f = size / 1.3;
   do {
-    c.font = clean
-      ? `500 ${f * 0.68}px "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif`
-      : `${f}px StackHand, cursive`;
+    c.font = fontCSS(fontFor(p, item), f);
     f *= 0.95;
-  } while (c.measureText(text).width > max && f > size * min);
+  } while (c.measureText(text).width > max && f > (size / 1.3) * min);
   c.fillText(text, x, y, max);
 }
 function tape(c, w, x, angle, color) {
@@ -118,8 +129,31 @@ function tape(c, w, x, angle, color) {
   c.fillRect(-w * 0.17, -w * 0.045, w * 0.34, w * 0.09);
   c.restore();
 }
-function base(c, style, w, h) {
-  const { family, card } = style;
+/** Small half circles bitten out of the edge, like a postage stamp. */
+function perforate(c, w, h) {
+  const nx = 11,
+    q = w / nx,
+    ny = Math.round(h / q),
+    qy = h / ny,
+    r = q * 0.27;
+  c.save();
+  c.globalCompositeOperation = "destination-out";
+  c.beginPath();
+  for (let i = 0; i <= nx; i++)
+    for (const y of [0, h]) {
+      c.moveTo(i * q + r, y);
+      c.arc(i * q, y, r, 0, 7);
+    }
+  for (let i = 1; i < ny; i++)
+    for (const x of [0, w]) {
+      c.moveTo(x + r, i * qy);
+      c.arc(x, i * qy, r, 0, 7);
+    }
+  c.fill();
+  c.restore();
+}
+function base(c, style, card, w, h) {
+  const { family } = style;
   c.fillStyle = card;
   if (family === "cherry" || family === "party") {
     // scalloped edge
@@ -148,8 +182,22 @@ function base(c, style, w, h) {
     c.strokeStyle = "rgba(90,70,40,.16)";
     c.lineWidth = w * 0.006;
     c.strokeRect(0, 0, w, h);
+  } else if (family === "slim" || family === "stamp") {
+    specks(c, w, h, "rgba(90,70,40,.06)", 180, Math.max(1, w / 180));
+    if (family === "stamp") perforate(c, w, h);
+  } else if (family === "postcard") {
+    specks(c, w, h, "rgba(90,70,40,.08)", 160, Math.max(1, w / 180));
+    c.strokeStyle =
+      light(card) > 0.5 ? "rgba(60,50,40,.3)" : "rgba(255,255,255,.4)";
+    c.lineWidth = w * 0.004;
+    c.beginPath();
+    for (const y of [0.655, 0.705]) {
+      c.moveTo(w * 0.7, w * y);
+      c.lineTo(w * 0.95, w * y);
+    }
+    c.stroke();
   } else if (family === "film") {
-    c.fillStyle = "#d8d5cc";
+    c.fillStyle = light(card) > 0.5 ? "#2b2420" : "#d8d5cc";
     const n = 8,
       q = w / n;
     for (let i = 0; i < n; i++)
@@ -184,12 +232,12 @@ function base(c, style, w, h) {
 export function drawCard(c, p, item, source, w, { strip, number = 1 } = {}) {
   const shape = cardShape(p, item, strip),
     h = w * shape.h,
-    [bx, by, bs] = shape.box;
+    [bx, by, bs, bt] = shape.box;
   if (!isLook2(p)) {
     const t = THEMES[p.theme];
     c.fillStyle = t.frame;
     c.fillRect(0, 0, w, h);
-    drawPhoto(c, item, source, w * bx, w * by, w * bs);
+    drawPhoto(c, item, source, w * bx, w * by, w * bs, w * bt);
     if (!item.frame) return;
     paper(c, w, h, 0.2, w / 480);
     if (p.theme === "archive") {
@@ -224,58 +272,139 @@ export function drawCard(c, p, item, source, w, { strip, number = 1 } = {}) {
     return;
   }
   const style = STYLES[p.theme],
-    round = ["cherry", "party"].includes(style.family) ? w * 0.043 : 0;
+    { family } = style,
+    card = cardColor(p, item, number),
+    ink = inkOn(p, item, strip ? p.tint || style.card : card),
+    round = ["cherry", "party"].includes(family)
+      ? w * 0.043
+      : family === "slim" || family === "postcard"
+        ? w * 0.012
+        : 0;
   if (strip) {
-    drawPhoto(c, item, source, w * bx, w * by, w * bs, round);
-    drawCaption(
-      c,
-      p,
-      item,
-      style.ink,
-      w / 2,
-      w * shape.text,
-      w * 0.12,
-      w * 0.8,
-    );
+    drawPhoto(c, item, source, w * bx, w * by, w * bs, w * bt, round);
+    drawCaption(c, p, item, ink, w / 2, w * shape.text, w * 0.12, w * 0.8);
     return;
   }
-  if (!item.frame) {
-    drawPhoto(c, item, source, 0, w * by, w);
+  if (!item.frame || family === "bare") {
+    drawPhoto(c, item, source, w * bx, w * by, w * bs, w * bt, w * 0.014);
     return;
   }
-  base(c, style, w, h);
-  drawPhoto(c, item, source, w * bx, w * by, w * bs, round);
-  if (style.family === "film") {
+  base(c, style, card, w, h);
+  drawPhoto(c, item, source, w * bx, w * by, w * bs, w * bt, round);
+  if (family === "stamp") {
+    c.strokeStyle = ink;
+    c.globalAlpha = 0.5;
+    c.lineWidth = w * 0.005;
+    c.strokeRect(w * 0.085, w * 0.085, w * 0.83, h - w * 0.17);
+    c.globalAlpha = 1;
+  }
+  if (family === "film") {
     c.fillStyle = "#e29a3f";
     c.font = `600 ${w * 0.04}px monospace`;
     c.textAlign = "left";
     c.textBaseline = "middle";
     c.fillText(`${number}A`, w * 0.07, w * 1.06);
+    drawCaption(c, p, item, ink, w * 0.54, w * shape.text, w * 0.125, w * 0.72);
+  } else if (family === "postcard")
+    drawCaption(c, p, item, ink, w * 0.37, w * shape.text, w * 0.085, w * 0.6);
+  else
     drawCaption(
       c,
       p,
       item,
-      style.ink,
-      w * 0.54,
-      w * shape.text,
-      w * 0.125,
-      w * 0.72,
-    );
-  } else
-    drawCaption(
-      c,
-      p,
-      item,
-      style.ink,
+      ink,
       w / 2,
       w * shape.text,
-      w * 0.15,
-      w * 0.82,
+      w * (family === "slim" ? 0.125 : family === "stamp" ? 0.1 : 0.15),
+      w * (family === "stamp" ? 0.74 : 0.84),
     );
-  if (style.family === "travel")
+  if (family === "travel")
     tape(c, w, w * 0.5, rnd(number) * 0.18 - 0.09, "rgba(226,205,150,.88)");
-  if (style.family === "tape")
+  if (family === "tape")
     tape(c, w, w * 0.5, rnd(number) * 0.2 - 0.1, "rgba(240,226,184,.86)");
+}
+/** Patterned papers. The page colour stays the one people picked. */
+function pattern(c, id, bg, W, H) {
+  const pale = light(bg) > 0.8,
+    soft = pale ? "rgba(120,90,60,.13)" : "rgba(255,255,255,.2)";
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+  if (id === "stripe") {
+    const q = W / 13;
+    c.fillStyle = pale ? "rgba(190,150,110,.28)" : "rgba(255,252,244,.82)";
+    for (let i = 0; i < 13; i += 2) c.fillRect(i * q, 0, q, H);
+  } else if (id === "check") {
+    const q = W / 14;
+    c.fillStyle = "#fff8ec";
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = pale ? "#d9c3a2" : bg;
+    c.globalAlpha = 0.5;
+    for (let x = 0; x < W; x += q * 2) c.fillRect(x, 0, q, H);
+    for (let y = 0; y < H; y += q * 2) c.fillRect(0, y, W, q);
+    c.globalAlpha = 1;
+  } else if (id === "tile") {
+    const n = 6,
+      q = W / n,
+      ink = pale ? "#b98a62" : bg;
+    c.fillStyle = "#f8f4e8";
+    c.fillRect(0, 0, W, H);
+    c.fillStyle = c.strokeStyle = ink;
+    for (let y = 0; y < H / q; y++)
+      for (let x = 0; x < n; x++) {
+        c.save();
+        c.translate((x + 0.5) * q, (y + 0.5) * q);
+        c.scale(q / 100, q / 100);
+        for (let k = 0; k < 4; k++) {
+          c.rotate(Math.PI / 2);
+          c.beginPath(); // corner fan, leaf, and the ring between tiles
+          c.moveTo(50, 50);
+          c.arc(50, 50, 19, Math.PI, Math.PI * 1.5);
+          c.fill();
+          c.beginPath();
+          c.arc(50, 50, 27, Math.PI, Math.PI * 1.5);
+          c.lineWidth = 3;
+          c.stroke();
+          c.beginPath();
+          c.moveTo(0, -4);
+          c.bezierCurveTo(16, -14, 13, -32, 0, -44);
+          c.bezierCurveTo(-13, -32, -16, -14, 0, -4);
+          c.fill();
+        }
+        c.fillStyle = "#f2c14e";
+        c.beginPath();
+        c.arc(0, 0, 7, 0, 7);
+        c.fill();
+        c.fillStyle = ink;
+        c.globalAlpha = 0.28;
+        c.lineWidth = 1;
+        c.strokeRect(-50, -50, 100, 100);
+        c.restore();
+      }
+  } else if (id === "dot") {
+    const q = W / 11;
+    c.fillStyle = pale ? "rgba(190,120,90,.35)" : "rgba(255,252,244,.78)";
+    c.beginPath();
+    for (let y = 0, r = 0; y < H + q; y += q * 0.86, r++)
+      for (let x = r % 2 ? q / 2 : 0; x < W + q; x += q) {
+        c.moveTo(x + q * 0.16, y);
+        c.arc(x, y, q * 0.16, 0, 7);
+      }
+    c.fill();
+  } else if (id === "grid") {
+    const q = W / 18;
+    c.strokeStyle = pale ? "rgba(70,90,130,.24)" : "rgba(255,255,255,.24)";
+    c.lineWidth = Math.max(0.5, W * 0.0016);
+    c.beginPath();
+    for (let x = q / 2; x < W; x += q) {
+      c.moveTo(x, 0);
+      c.lineTo(x, H);
+    }
+    for (let y = q / 2; y < H; y += q) {
+      c.moveTo(0, y);
+      c.lineTo(W, y);
+    }
+    c.stroke();
+  } else specks(c, W, H, soft, 700, Math.max(1, W / 360));
 }
 function drawGround(c, p, W, H) {
   const u = W / 1080;
@@ -286,12 +415,16 @@ function drawGround(c, p, W, H) {
     return;
   }
   const s = STYLES[p.theme],
-    dot = Math.max(1, u * 3);
+    dot = Math.max(1, u * 3),
+    paperId = p.pattern || s.pattern;
+  if (paperId) return pattern(c, paperId, p.background || s.bg, W, H);
   c.fillStyle = p.background || s.bg;
   c.fillRect(0, 0, W, H);
   if (s.family === "travel") {
     c.strokeStyle = p.background
-      ? "rgba(255,255,255,.12)"
+      ? light(p.background) > 0.6
+        ? "rgba(70,52,28,.17)"
+        : "rgba(255,255,255,.12)"
       : "rgba(70,52,28,.17)";
     c.lineWidth = Math.max(0.5, W * 0.0018);
     const q = W / 16;
@@ -381,6 +514,7 @@ function legacyDecoration(c, p, W, H) {
 /**
  * Draws a scene at the context's current origin and returns photo positions.
  * `assets` supplies tile(), ground() and images so callers control caching.
+ * `glide` moves photos from earlier places; `lift` carries one under a finger.
  */
 export function drawScene(
   c,
@@ -388,7 +522,7 @@ export function drawScene(
   W,
   H,
   assets,
-  { scene = 0, time = Infinity, skip = -1 } = {},
+  { scene = 0, time = Infinity, skip = -1, glide = null, lift = null } = {},
 ) {
   const groups = timeline(p).groups,
     f = Number.isFinite(time)
@@ -433,12 +567,12 @@ export function drawScene(
         g.strip.cy + Math.cos(g.angle) * off,
       );
       c.rotate(g.angle);
-      c.fillStyle = STYLES[p.theme].card;
+      c.fillStyle = p.tint || STYLES[p.theme].card;
       shadow(c, p, g.w, W);
       c.fillRect(-g.w / 2, -h / 2 + g.w * 0.03, g.w, h);
       c.restore();
     });
-  items.forEach((item, j) => {
+  const drawItem = (item, j) => {
     const index = f.offset + j,
       g = place(p, W, H, f.count, j),
       cut = strip && look2,
@@ -449,23 +583,56 @@ export function drawScene(
     const k = Math.pow(1 - a, 3);
     c.save();
     c.globalAlpha = Math.min(1, a * 2);
-    c.translate(g.x, g.y - k * H * 0.065);
-    c.rotate(g.angle - k * 0.13);
-    c.scale(1 + k * 0.07, 1 + k * 0.07);
-    if (!cut) shadow(c, p, g.w, W);
+    let { x, y, angle } = g,
+      size = 1 + k * 0.07;
+    if (glide) {
+      const q = glide.from.get(item.id),
+        t = glide.k;
+      if (q) {
+        x = q.x * W + (x - q.x * W) * t;
+        y = q.y * H + (y - q.y * H) * t;
+        angle = q.angle + (angle - q.angle) * t;
+        size = (q.w * W + (g.w - q.w * W) * t) / g.w;
+      } else {
+        size = 0.6 + 0.4 * t;
+        c.globalAlpha = clamp(t * 1.6, 0, 1);
+      }
+    }
+    if (lift?.index === index) {
+      x += lift.dx * W;
+      y += lift.dy * H;
+      angle *= 1 - lift.k;
+      size *= 1 + 0.1 * lift.k;
+    } else if (lift?.over === index) size *= 1 - 0.07 * lift.k;
+    if (item.ghost) c.globalAlpha *= 0.62;
+    c.translate(x, y - k * H * 0.065);
+    c.rotate(angle - k * 0.13);
+    c.scale(size, size);
+    const tile = assets.tile(p, item, g.w, {
+        strip: cut,
+        number: index + 1,
+        shade: !cut,
+      }),
+      edge = tile.edge || 0;
     c.drawImage(
-      assets.tile(p, item, g.w, { strip: cut, number: index + 1 }),
-      -g.w / 2,
-      -h / 2,
-      g.w,
-      h,
+      tile,
+      -g.w / 2 - edge * g.w,
+      -h / 2 - edge * g.w,
+      g.w * (1 + 2 * edge),
+      h + 2 * edge * g.w,
     );
-    c.shadowColor = "transparent";
     c.translate(-g.w / 2, -h / 2);
     for (const s of item.stickers || [])
       drawSticker(c, s, g.w, h, assets.images);
     c.restore();
+  };
+  items.forEach((item, j) => {
+    if (lift?.index !== f.offset + j) drawItem(item, j);
   });
+  if (lift && items[lift.index - f.offset]) {
+    drawItem(items[lift.index - f.offset], lift.index - f.offset);
+    hits.sort((m, n) => m.index - n.index);
+  }
   for (const s of p.stickers || []) drawSticker(c, s, W, H, assets.images);
   legacyDecoration(c, p, W, H);
   return hits;
@@ -504,10 +671,20 @@ const groundTile = (p, W, H) => {
   drawGround(c.getContext("2d"), p, c.width, c.height);
   return c;
 };
+const EDGE = 0.09; // room for the shadow around a card, by card width
 const cardTile = (p, item, source, w, opts) => {
   const c = makeCanvas(w, w * cardShape(p, item, opts.strip).h);
   drawCard(c.getContext("2d"), p, item, source, c.width, opts);
-  return c;
+  if (!opts.shade) return c;
+  // The shadow is drawn once with the card, so moving cards stays cheap.
+  const e = Math.round(c.width * EDGE),
+    s = makeCanvas(c.width + 2 * e, c.height + 2 * e),
+    x = s.getContext("2d");
+  shadow(x, p, c.width, c.width * 2.4);
+  x.drawImage(c, e, e);
+  free(c);
+  s.edge = e / (s.width - 2 * e);
+  return s;
 };
 async function toCanvas(blob, max, filter) {
   const image = await decode(blob, max),
@@ -516,9 +693,6 @@ async function toCanvas(blob, max, filter) {
   free(image);
   return applyFilter(c, filter);
 }
-const loadFont = () =>
-  document.fonts.load("24px StackHand", "가나다 abc").catch(() => {});
-
 /** Live drawing for the editor: photos decode once and stay for the project. */
 export function createPreview(getAsset, onReady) {
   const photos = new Map(), // assetId -> canvas (unfiltered, small)
@@ -528,12 +702,13 @@ export function createPreview(getAsset, onReady) {
     grounds = new Tiles(6e6),
     loading = new Map();
   let sharp = null, // one larger photo for the opened card
-    fontReady = false,
     closed = false;
-  loadFont().then(() => {
-    fontReady = true;
-    if (!closed) onReady();
-  });
+  const letters = (p) => {
+    const missing = fontsOf(p).filter((id) => !fontReady(id));
+    if (missing.length)
+      Promise.all(missing.map(loadFont)).then(() => !closed && onReady());
+    return !missing.length;
+  };
   const load = (id, sticker) => {
     if (photos.has(id) || images.has(id)) return null;
     if (!loading.has(id))
@@ -567,9 +742,17 @@ export function createPreview(getAsset, onReady) {
   };
   const api = {
     images,
+    letters,
     ground: (p, W, H) =>
       grounds.get(
-        [p.look, p.theme, p.background, Math.round(W), Math.round(H)].join("|"),
+        [
+          p.look,
+          p.theme,
+          p.background,
+          p.pattern,
+          Math.round(W),
+          Math.round(H),
+        ].join("|"),
         () => groundTile(p, W, H),
       ),
     tile(p, item, w, opts = {}) {
@@ -581,7 +764,10 @@ export function createPreview(getAsset, onReady) {
           p.theme,
           Math.round(w),
           opts.strip,
+          opts.shade,
           opts.number,
+          item.ghost,
+          item.tint || p.tint,
           item.frame,
           filterFor(p, item),
           fontFor(p, item),
@@ -591,7 +777,7 @@ export function createPreview(getAsset, onReady) {
           item.crop.y,
           src?.width || 0,
           src?.height || 0,
-          fontReady,
+          fontReady(fontFor(p, item)),
         ].join("|");
       return tiles.get(key, () => cardTile(p, item, src, w, opts));
     },
@@ -604,6 +790,7 @@ export function createPreview(getAsset, onReady) {
     },
     /** Loads everything a project shows. Resolves when all photos are ready. */
     prepare(p) {
+      letters(p);
       const stickers = new Set(
         [...(p.stickers || []), ...p.items.flatMap((i) => i.stickers || [])]
           .map((s) => s.assetId)
@@ -616,7 +803,7 @@ export function createPreview(getAsset, onReady) {
       );
     },
     ready: (p) =>
-      fontReady && assetIds(p).every((id) => photos.has(id) || images.has(id)),
+      letters(p) && assetIds(p).every((id) => photos.has(id) || images.has(id)),
     async sharpen(id) {
       if (sharp?.id === id) return;
       if (sharp) free(sharp.canvas);
@@ -631,11 +818,13 @@ export function createPreview(getAsset, onReady) {
       sharp = { id, canvas };
       onReady();
     },
-    reset() {
-      for (const m of [photos, images]) {
-        for (const c of m.values()) free(c);
-        m.clear();
-      }
+    reset(keep = []) {
+      for (const m of [photos, images])
+        for (const [id, c] of [...m])
+          if (!keep.includes(id)) {
+            free(c);
+            m.delete(id);
+          }
       for (const t of [filtered, tiles, grounds]) t.clear();
       if (sharp) free(sharp.canvas);
       sharp = null;
@@ -654,7 +843,7 @@ export async function createSession(
   getAsset,
   { width = 1080, signal } = {},
 ) {
-  await loadFont();
+  await Promise.all(fontsOf(p).map(loadFont));
   const tiles = new Map(),
     images = new Map(),
     grounds = new Tiles(2e7),
@@ -688,6 +877,7 @@ export async function createSession(
           item.id,
           cardTile(p, item, source, w, {
             strip: cut,
+            shade: !cut,
             number: g.offset + j + 1,
           }),
         );

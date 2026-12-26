@@ -1,3 +1,6 @@
+import { FONTS, fontCSS } from "./fonts.js";
+import { DECOR } from "./decorArt.js";
+import { EURO, drawEuro } from "./euroArt.js";
 // First drawing set. Kept so stickers in existing projects look the same.
 export const STICKERS = {
   star: {
@@ -140,13 +143,141 @@ function drawArt(ctx, a, color) {
     ctx.fill();
   }
 }
+/* ---- the shelf ---- */
+export const TEXT_STYLES = {
+  plain: "글씨만",
+  outline: "스티커",
+  tape: "테이프",
+  bubble: "말풍선",
+  mark: "형광펜",
+};
+/** Every sticker people can add, by shelf. Ids are what a project stores. */
+export const SHELVES = {
+  euro: { name: "유럽", ids: Object.keys(EURO) },
+  cute: { name: "귀여운", ids: Object.keys(DECOR).map((k) => "d-" + k) },
+  basic: { name: "기본", ids: Object.keys(ART) },
+};
+export const stickerName = (id) =>
+  EURO[id]?.name || DECOR[id.slice(2)]?.name || ART[id]?.name || "스티커";
+export const known = (kind) =>
+  typeof kind === "string" &&
+  (Object.hasOwn(ART, kind) ||
+    Object.hasOwn(EURO, kind) ||
+    (kind.startsWith("d-") && Object.hasOwn(DECOR, kind.slice(2))));
+
+/* ---- lettering ---- */
+let ruler;
+function lines(s, px) {
+  ruler ||= document.createElement("canvas").getContext("2d");
+  ruler.font = fontCSS(s.font, px);
+  const list = s.text.split("\n").slice(0, 4),
+    widths = list.map((t) => ruler.measureText(t).width);
+  return {
+    list,
+    widths,
+    lh: px * 1.16,
+    w: Math.max(px * 0.5, ...widths),
+    h: list.length * px * 1.16,
+  };
+}
+/** Unrotated size of a sticker on a page or card of width W. */
+export function stickerBox(s, W, images) {
+  const size = s.size * W;
+  if (s.kind === "text") {
+    const t = lines(s, size),
+      pad = { bubble: [1.1, 0.9], tape: [1.1, 0.4], mark: [0.4, 0.1] }[
+        s.style
+      ] || [0.2, 0];
+    return { w: t.w + size * pad[0], h: t.h + size * pad[1] };
+  }
+  const image = images?.get(s.assetId);
+  if (image) return { w: size, h: (size * image.height) / image.width };
+  const d = String(s.kind).startsWith("d-") && DECOR[s.kind.slice(2)];
+  return { w: size, h: size * (d?.h || 1) };
+}
+const TAPES = ["#f3c9c4", "#f4dfa0", "#c9dcc0", "#c5d4ec"];
+function drawText(c, s, px) {
+  const t = lines(s, px),
+    light = s.color.toLowerCase() === "#ffffff",
+    top = -t.h / 2;
+  if (s.style === "bubble") {
+    const w = t.w + px * 1.1,
+      h = t.h + px * 0.5,
+      y = -h / 2 - px * 0.12;
+    c.fillStyle = light ? "#2b2420" : "#fffdf8";
+    c.beginPath();
+    c.roundRect(-w / 2, y, w, h, Math.min(h * 0.45, px * 0.8));
+    c.moveTo(-w * 0.24, y + h - 1);
+    c.lineTo(-w * 0.3, y + h + px * 0.36);
+    c.lineTo(-w * 0.08, y + h - 1);
+    c.fill();
+  } else if (s.style === "tape") {
+    const w = t.w + px * 1.1,
+      h = t.h + px * 0.3,
+      z = h * 0.08,
+      n = [...s.id].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+    c.fillStyle = TAPES[n % 4];
+    c.globalAlpha = 0.92;
+    c.beginPath();
+    for (let k = 0; k <= 6; k++)
+      c.lineTo(-w / 2 + (k % 2 ? z : 0), -h / 2 + (h * k) / 6);
+    for (let k = 6; k >= 0; k--)
+      c.lineTo(w / 2 - (k % 2 ? z : 0), -h / 2 + (h * k) / 6);
+    c.fill();
+    c.globalAlpha = 1;
+  } else if (s.style === "mark") {
+    c.fillStyle = s.color === "#f6c945" ? "#f3a6b4" : "#f9e07a";
+    t.list.forEach((_, i) => {
+      const w = t.widths[i] + px * 0.36;
+      c.beginPath();
+      c.roundRect(
+        -w / 2,
+        top + i * t.lh + t.lh * 0.44,
+        w,
+        t.lh * 0.46,
+        px * 0.1,
+      );
+      c.fill();
+    });
+  }
+  c.font = fontCSS(s.font, px);
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.lineJoin = "round";
+  t.list.forEach((line, i) => {
+    const y = top + i * t.lh + t.lh * 0.54;
+    if (s.style === "outline") {
+      c.lineWidth = px * 0.24;
+      c.strokeStyle = light ? "#2b2420" : "#ffffff";
+      c.strokeText(line, 0, y);
+    }
+    c.fillStyle = s.color;
+    c.fillText(line, 0, y);
+  });
+}
+/** A sticker by itself, centred in a square, for the shelf. */
+export function drawShelf(c, id, size) {
+  c.translate(size / 2, size / 2);
+  if (id.startsWith("d-")) return DECOR[id.slice(2)].draw(c, size * 0.92);
+  c.scale((size * 0.92) / 100, (size * 0.92) / 100);
+  c.translate(-50, -50);
+  if (EURO[id]) drawEuro(c, EURO[id]);
+  else drawArt(c, ART[id]);
+}
 export function drawSticker(ctx, s, W, H, images) {
   ctx.save();
   ctx.translate(s.x * W, s.y * H);
   ctx.rotate(s.rotation || 0);
   const size = s.size * W,
     image = images?.get(s.assetId);
-  if (image) {
+  if (s.kind === "text") drawText(ctx, s, size);
+  else if (String(s.kind).startsWith("d-"))
+    DECOR[s.kind.slice(2)]?.draw(ctx, size);
+  else if (EURO[s.kind]) {
+    ctx.scale(size / 100, size / 100);
+    ctx.translate(-50, -50);
+    drawEuro(ctx, EURO[s.kind]);
+  } else if (image) {
     const h = (size * image.height) / image.width;
     ctx.drawImage(image, -size / 2, -h / 2, size, h);
   } else if (ART[s.kind] && (s.art === 2 || !STICKERS[s.kind])) {

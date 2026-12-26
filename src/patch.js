@@ -4,9 +4,11 @@ const key = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
 function attributes(a, b) {
   const canvas = a.nodeName === "CANVAS",
     thumb = a.nodeName === "IMG" && a.hasAttribute("data-thumb");
+  // Springs own the position of live elements once they are on screen.
+  const live = a.hasAttribute("data-live");
   const moved = thumb && a.dataset.thumb !== b.getAttribute("data-thumb");
   for (const { name } of [...a.attributes]) {
-    if (b.hasAttribute(name)) continue;
+    if (b.hasAttribute(name) || (live && name === "style")) continue;
     if (
       canvas &&
       (["width", "height"].includes(name) || name.startsWith("data-ready"))
@@ -16,9 +18,14 @@ function attributes(a, b) {
     a.removeAttribute(name);
   }
   for (const { name, value } of [...b.attributes])
-    if (a.getAttribute(name) !== value) a.setAttribute(name, value);
-  if (a.nodeName === "INPUT" && a !== document.activeElement) {
-    const v = b.getAttribute("value") ?? "";
+    if (a.getAttribute(name) !== value && !(live && name === "style"))
+      a.setAttribute(name, value);
+  if (
+    ["INPUT", "TEXTAREA"].includes(a.nodeName) &&
+    a !== document.activeElement
+  ) {
+    const v =
+      a.nodeName === "INPUT" ? (b.getAttribute("value") ?? "") : b.textContent;
     if (a.value !== v) a.value = v;
   }
 }

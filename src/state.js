@@ -11,10 +11,14 @@ export const S = {
   scene: 0,
   playing: false,
   photo: 0, // photo marked in the order sheet
-  stickerPage: 0,
+  shelf: "euro",
+  tpl: 1, // template shown on the first screen
+  draft: null, // the template being filled
+  lifting: false, // a photo is held in the air
+  binning: false, // and hovers over the bin
+  tones: false, // quick colours after tapping the background
+  tour: null, // { id, step }
   projects: [],
-  work: 0,
-  libPage: 0,
   menu: null,
   assets: new Map(),
   adding: false,
@@ -25,12 +29,15 @@ export const S = {
   quality: "1080",
   dirty: false,
   saveFailed: false,
-  coach: false,
-  introDone: false,
+  // With reduced motion the story opens on its last picture.
+  introDone:
+    globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
+    false,
+  introScene: 0,
   installable: false,
   access: "", // iOS photo access
   sample: null,
   size: { w: 390, h: 844, land: false, kb: 0 },
 };
 export const app = {};
-export const MODAL = ["src", "menu", "out", "wait"];
+export const MODAL = ["menu", "out", "wait"];

@@ -2,52 +2,63 @@ import { S, app } from "./state.js";
 import {
   STYLES,
   RATIOS,
+  THEMES,
+  cardShape,
   clamp,
   cropRect,
   isLook2,
   timeline,
   sceneOf,
 } from "./core.js";
-import { cardShape, drawScene } from "./render.js";
-import { drawSticker } from "./stickers.js";
+import { drawScene } from "./render.js";
+import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
+import { TEMPLATES, fromTemplate, templateOf } from "./templates.js";
+import { Spring, Speed, calm } from "./motion.js";
+import { SCENES, END, sceneAt, drawStory } from "./story.js";
+import * as pick from "./picker.js";
 
 /* The live canvas: what you see is drawn by the same code as saved files, and
    photos, captions and stickers are edited directly on it. */
 
-const ACCENT = "#9ab5cd";
+const ACCENT = "#ff7a5c";
 export const THEME_IDS = Object.keys(STYLES);
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const ease = (t) => 1 - Math.pow(1 - t, 3.2);
+export const themesFor = (p) => (isLook2(p) ? THEME_IDS : Object.keys(THEMES));
 const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
 const isCut = (p) => p.motion === "strip" && isLook2(p);
+const mix = (a, b, k) => a + (b - a) * k;
 
 let hits = [],
-  z = 0, // 0 whole piece, 1 opened card
-  zi = -1,
-  dx = 0,
   g = null,
   touching = false,
   raf = 0,
-  flyRaf = 0,
   playRaf = 0,
   introRaf = 0,
   time = Infinity,
   loopTime = 0,
   introTime = 0,
-  gesture = 0;
-const pointers = new Map();
-let preview;
+  gesture = 0,
+  lift = null;
+const pointers = new Map(),
+  soon = () => schedule();
+const zoom = new Spring(0, soon, { response: 0.44, damping: 0.84 }), // 1 opened
+  page = new Spring(0, soon, { response: 0.42, damping: 0.88, eps: 0.3 }), // px
+  turn = new Spring(0, soon, { response: 0.42, damping: 0.88, eps: 0.3 }),
+  glide = new Spring(1, soon, { response: 0.56, damping: 0.76 }),
+  blend = new Spring(1, soon, { response: 0.5, damping: 1 }),
+  raise = new Spring(0, soon, { response: 0.32, damping: 0.72 });
+let zi = -1,
+  preview;
 export const setPreview = (p) => (preview = p);
 
 /* ---- geometry (CSS pixels) ---- */
 const rect = (W, H) => {
   const r = ratio(S.p),
-    w = Math.min(W - 56, (H - 16) * r);
+    w = Math.min(W - 24, (H - 12) * r);
   return { w, h: w / r, x: (W - w) / 2, y: (H - w / r) / 2 };
 };
 const cardBox = (W, H, i = S.focus) => {
   const shape = cardShape(S.p, S.p.items[i], isCut(S.p)),
-    w = Math.min(W * 0.86, (H * 0.95) / shape.h, 460),
+    w = Math.min(W * 0.86, (H * 0.94) / shape.h, 520),
     h = w * shape.h;
   return { w, h, x: (W - w) / 2, y: (H - h) / 2, shape };
 };
@@ -58,53 +69,174 @@ export const selected = () => S.p && stickers().find((s) => s.id === S.sel);
 const selBox = (W, H) => {
   const q = S.route === "edit" && selected();
   if (!q) return null;
-  const B = base(W, H);
+  const B = base(W, H),
+    s = stickerBox(q, B.w, preview.images);
   return {
     q,
     cx: B.x + q.x * B.w,
     cy: B.y + q.y * B.h,
-    b: Math.max(24, q.size * B.w * 0.56),
+    bw: Math.max(22, s.w / 2 + 7),
+    bh: Math.max(22, s.h / 2 + 7),
     r: q.rotation || 0,
   };
 };
 /** The neighbours a sideways swipe leads to: themes or scenes. */
 function pane(k) {
   if (S.sheet === "theme") {
-    const id = THEME_IDS[THEME_IDS.indexOf(S.p.theme) + k];
+    const list = themesFor(S.p),
+      id = list[list.indexOf(S.p.theme) + k];
     return id ? [k ? { ...S.p, theme: id } : S.p, S.scene] : null;
   }
   const n = S.scene + k;
   return n >= 0 && n < timeline(S.p).groups.length ? [S.p, n] : null;
 }
-/* ---- painting ---- */
-const ring = (c, x, y, w, h, u) => {
-  c.strokeStyle = "rgba(21,23,25,.8)";
-  c.lineWidth = 4 * u;
-  c.strokeRect(x, y, w, h);
-  c.strokeStyle = ACCENT;
-  c.lineWidth = 2 * u;
-  c.strokeRect(x, y, w, h);
+/* ---- smooth changes ----
+   When photos are added, removed, swapped or rearranged they travel to their
+   new places. When colours change, the new picture spreads over the old one. */
+let seen = null, // where every photo was last drawn
+  shape = "",
+  tone = "",
+  move = null,
+  old = null,
+  spot = null;
+const shapeOf = (p) =>
+  [
+    p.id,
+    p.motion,
+    p.ratio,
+    p.seed,
+    p.tilt,
+    p.head,
+    S.scene,
+    ...p.items.map((i) => i.id),
+  ].join();
+const toneOf = (p) =>
+  [
+    p.id,
+    p.look,
+    p.theme,
+    p.background,
+    p.pattern,
+    p.tint,
+    S.scene,
+    ...p.items.map((i) => [i.tint, i.filter, i.frame].join("/")),
+  ].join();
+const sizeOf = (R) => [R.w, R.h].map(Math.round).join();
+let lastSize = "",
+  shownRect = null;
+const copy = (cv) => {
+  const c = document.createElement("canvas");
+  c.width = cv.width;
+  c.height = cv.height;
+  c.getContext("2d").drawImage(cv, 0, 0);
+  return c;
 };
-function stage(c, W, H, u) {
-  const R = rect(W, H),
+/** Notices what changed since the last picture and starts the matching move. */
+function notice(cv, W, H) {
+  const a = shapeOf(S.p),
+    b = toneOf(S.p),
+    R = rect(W, H),
+    size = sizeOf(R),
+    same = seen?.id === S.p.id && !calm() && S.focus < 0 && zoom.value === 0;
+  if (same && !S.playing && (a !== shape || size !== lastSize)) {
+    // Earlier places, measured on the page as it is now.
+    const from = new Map();
+    for (const [id, q] of seen.places)
+      from.set(id, {
+        x: (seen.rect.x + q.x * seen.rect.w - R.x) / R.w,
+        y: (seen.rect.y + q.y * seen.rect.h - R.y) / R.h,
+        w: (q.w * seen.rect.w) / R.w,
+        angle: q.angle,
+      });
+    // Only the room changed: the whole page grows or shrinks as one.
+    const whole = a === shape;
+    move = {
+      from: whole ? null : from,
+      rect: size === lastSize ? null : shownRect,
+      whole,
+    };
+    glide.set(0).to(1);
+  }
+  if (same && b !== tone && !(a !== shape) && size === lastSize) {
+    old = copy(cv);
+    spot ||= null;
+    blend.set(0).to(1);
+  }
+  shape = a;
+  tone = b;
+  lastSize = size;
+}
+/** The piece grows out of a picture of itself on the screen before. */
+export function arrive(r) {
+  const cv = document.querySelector('canvas[data-t="stage"]');
+  if (!cv || !r || calm()) return;
+  const b = cv.getBoundingClientRect();
+  settle();
+  lastSize = sizeOf(rect(cv.clientWidth, cv.clientHeight));
+  move = {
+    whole: true,
+    rect: { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height },
+  };
+  glide.set(0).to(1);
+}
+/** Skip the next change: the finger already showed it. */
+const settle = () => {
+  shape = shapeOf(S.p);
+  tone = toneOf(S.p);
+};
+/* ---- painting ---- */
+const ring = (c, x, y, w, h, u, r = 8) => {
+  for (const [color, line] of [
+    ["rgba(20,16,14,.55)", 3.6],
+    ["#fff", 1.8],
+  ]) {
+    c.strokeStyle = color;
+    c.lineWidth = line * u;
+    c.beginPath();
+    c.roundRect(x, y, w, h, r * u);
+    c.stroke();
+  }
+};
+function piece(c, W, H, u) {
+  const goal = rect(W, H),
+    t = glide.value,
+    from = glide.moving && move?.rect,
+    R = from
+      ? Object.fromEntries(
+          Object.keys(goal).map((k) => [k, mix(from[k], goal[k], t)]),
+        )
+      : goal,
     px = (n) => n * u;
+  shownRect = R;
   for (const k of [-1, 1, 0]) {
+    if (k && !page.value) continue;
     const q = pane(k);
     if (!q || (S.focus >= 0 && k)) continue;
     c.save();
-    c.translate(px(R.x + k * (R.w + 12) + dx), px(R.y));
+    c.translate(px(R.x + k * (goal.w + 16) + page.value), px(R.y));
+    c.shadowColor = "rgba(70,40,20,.3)";
+    c.shadowBlur = px(11);
+    c.shadowOffsetY = px(2);
+    c.fillStyle =
+      q[0].background ||
+      (isLook2(q[0]) ? STYLES : THEMES)[q[0].theme].bg ||
+      "#ddd";
     c.beginPath();
-    c.roundRect(0, 0, px(R.w), px(R.h), px(6));
+    c.roundRect(0, 0, px(R.w), px(R.h), px(14));
+    c.fill();
+    c.shadowColor = "transparent";
     c.clip();
-    const h = drawScene(c, q[0], px(R.w), px(R.h), preview, {
-      scene: q[1],
-      time: k || !S.playing ? Infinity : time,
-      skip: k || !z ? -1 : zi,
-    });
-    if (k) {
-      c.fillStyle = "rgba(21,23,25,.45)";
-      c.fillRect(0, 0, px(R.w), px(R.h));
-    } else
+    if (move?.whole && from) c.scale(R.w / goal.w, R.h / goal.h);
+    else c.translate(px((R.w - goal.w) / 2), px((R.h - goal.h) / 2));
+    const moving = !k && glide.moving && move,
+      h = drawScene(c, q[0], px(goal.w), px(goal.h), preview, {
+        scene: q[1],
+        time: k || !S.playing ? Infinity : time,
+        skip: k || !zoom.value ? -1 : zi,
+        glide: moving?.from ? { from: move.from, k: t } : null,
+        lift: k ? null : lift && { ...lift, k: raise.value },
+      });
+    if (!k)
       hits = h.map((v) => ({
         ...v,
         x: v.x / u,
@@ -114,146 +246,223 @@ function stage(c, W, H, u) {
       }));
     c.restore();
   }
-  if (S.sheet === "bg")
-    ring(c, px(R.x + 1), px(R.y + 1), px(R.w - 2), px(R.h - 2), u);
-  const item = S.p.items[zi];
-  if (z > 0 && item) {
-    c.fillStyle = `rgba(21,23,25,${0.86 * z})`;
-    c.fillRect(0, 0, px(W), px(H));
-    const G = cardBox(W, H, zi),
-      cut = isCut(S.p),
-      from = hits.find((v) => v.index === zi) || {
-        x: R.w / 2,
-        y: R.h / 2,
-        w: R.w * 0.4,
-        angle: 0,
-      },
-      mix = (a, b) => a + (b - a) * z,
-      w = px(mix(from.w, G.w)),
-      h = w * G.shape.h;
+  // The old picture stays outside a circle that grows from the finger.
+  if (blend.moving && old) {
     c.save();
-    c.translate(
-      px(mix(R.x + from.x, G.x + G.w / 2)),
-      px(mix(R.y + from.y, G.y + G.h / 2)),
-    );
-    c.rotate(from.angle * (1 - z));
-    c.translate(-w / 2, -h / 2);
-    if (cut) {
-      c.fillStyle = STYLES[S.p.theme].card;
-      c.fillRect(0, 0, w, h);
-    }
-    c.drawImage(
-      preview.tile(S.p, item, px(G.w), { strip: cut, number: zi + 1 }),
-      0,
-      0,
-      w,
-      h,
-    );
-    for (const s of item.stickers || [])
-      drawSticker(c, s, w, h, preview.images);
-    if (touching && z === 1) {
-      const [bx, by, bs] = G.shape.box.map((n) => n * w);
-      c.strokeStyle = "rgba(255,255,255,.6)";
-      c.lineWidth = u;
+    c.beginPath();
+    c.roundRect(px(R.x), px(R.y), px(R.w), px(R.h), px(14));
+    c.clip();
+    if (spot) {
+      const far = Math.hypot(R.w, R.h);
       c.beginPath();
-      for (const n of [1, 2]) {
-        c.moveTo(bx + (bs * n) / 3, by);
-        c.lineTo(bx + (bs * n) / 3, by + bs);
-        c.moveTo(bx, by + (bs * n) / 3);
-        c.lineTo(bx + bs, by + (bs * n) / 3);
-      }
-      c.stroke();
-    }
-    if (S.sheet === "text" && G.shape.text) {
-      const top = (G.shape.box[1] + G.shape.box[2]) * w + px(4);
-      ring(c, w * 0.07, top, w * 0.86, Math.min(h - top - px(6), w * 0.2), u);
-    }
+      c.rect(0, 0, px(W), px(H));
+      c.arc(px(spot.x), px(spot.y), px(far * blend.value), 0, 7);
+      c.clip("evenodd");
+    } else c.globalAlpha = 1 - clamp(blend.value, 0, 1);
+    c.drawImage(old, 0, 0, px(W), px(H));
     c.restore();
+  } else if (old) {
+    old = null;
+    spot = null;
   }
+  if (!S.playing && !page.value)
+    seen = {
+      id: S.p.id,
+      rect: goal,
+      places: new Map(
+        hits.map((v) => {
+          const now = lift?.index === v.index ? lift : null;
+          return [
+            S.p.items[v.index]?.id,
+            {
+              x: v.x / goal.w + (now ? now.dx : 0),
+              y: v.y / goal.h + (now ? now.dy : 0),
+              w: v.w / goal.w,
+              angle: now ? 0 : v.angle,
+            },
+          ];
+        }),
+      ),
+    };
+}
+/* While a card is open the page behind it is one still, softened picture. */
+let under = null,
+  soft = null,
+  underKey = "";
+function backdrop(W, H, u) {
+  const key = [W, H, u, revision, zi, S.scene].join();
+  if (key === underKey && under) return;
+  if (zoom.moving && under && under.width === Math.round(W * u)) return;
+  underKey = key;
+  under ||= document.createElement("canvas");
+  under.width = Math.round(W * u);
+  under.height = Math.round(H * u);
+  piece(under.getContext("2d"), W, H, u);
+  soft ||= document.createElement("canvas");
+  soft.width = Math.max(1, Math.round(W / 9));
+  soft.height = Math.max(1, Math.round(H / 9));
+  const s = soft.getContext("2d");
+  s.imageSmoothingQuality = "high";
+  s.drawImage(under, 0, 0, soft.width, soft.height);
+}
+function oneCard(c, W, H, u, i, shift, k) {
+  const px = (n) => n * u,
+    item = S.p.items[i];
+  if (!item) return;
+  const G = cardBox(W, H, i),
+    cut = isCut(S.p),
+    R = rect(W, H),
+    from = hits.find((v) => v.index === i) || {
+      x: R.w / 2,
+      y: R.h / 2,
+      w: R.w * 0.4,
+      angle: 0,
+    },
+    w = px(mix(from.w, G.w, k)),
+    h = w * G.shape.h;
+  c.save();
+  c.translate(
+    px(mix(R.x + from.x, G.x + G.w / 2, k) + shift),
+    px(mix(R.y + from.y, G.y + G.h / 2, k)),
+  );
+  c.rotate(from.angle * (1 - k));
+  c.translate(-w / 2, -h / 2);
+  if (cut) {
+    c.fillStyle = S.p.tint || STYLES[S.p.theme].card;
+    c.fillRect(0, 0, w, h);
+  }
+  const tile = preview.tile(S.p, item, px(G.w), {
+      strip: cut,
+      number: i + 1,
+      shade: !cut,
+    }),
+    e = (tile.edge || 0) * w;
+  c.drawImage(tile, -e, -e, w + 2 * e, h + 2 * e);
+  for (const s of item.stickers || []) drawSticker(c, s, w, h, preview.images);
+  if (touching && !shift && zoom.value > 0.98) {
+    const [bx, by, bw, bh] = G.shape.box.map((n) => n * w);
+    c.strokeStyle = "rgba(255,255,255,.55)";
+    c.lineWidth = u;
+    c.beginPath();
+    for (const n of [1, 2]) {
+      c.moveTo(bx + (bw * n) / 3, by);
+      c.lineTo(bx + (bw * n) / 3, by + bh);
+      c.moveTo(bx, by + (bh * n) / 3);
+      c.lineTo(bx + bw, by + (bh * n) / 3);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+function stage(c, W, H, u) {
+  const k = zoom.value,
+    px = (n) => n * u;
+  if (k && S.p.items[zi]) {
+    backdrop(W, H, u);
+    const a = clamp(k, 0, 1),
+      s = 1 - 0.07 * a;
+    c.save();
+    c.translate(px(W / 2), px(H / 2));
+    c.scale(s, s);
+    c.translate(-px(W / 2), -px(H / 2));
+    c.drawImage(under, 0, 0, px(W), px(H));
+    c.globalAlpha = a;
+    c.drawImage(soft, 0, 0, px(W), px(H));
+    c.globalAlpha = a * 0.62;
+    c.fillStyle = "#f4ede2";
+    c.fillRect(-px(W), -px(H), px(W * 3), px(H * 3));
+    c.restore();
+    if (turn.value)
+      for (const n of [-1, 1])
+        oneCard(c, W, H, u, zi + n, turn.value + n * W, 1);
+    oneCard(c, W, H, u, zi, turn.value, k);
+  } else piece(c, W, H, u);
   const b = selBox(W, H);
   if (!b) return;
   c.save();
   c.scale(u, u);
   c.translate(b.cx, b.cy);
   c.rotate(b.r);
-  ring(c, -b.b, -b.b, b.b * 2, b.b * 2, 1);
+  ring(c, -b.bw, -b.bh, b.bw * 2, b.bh * 2, 1);
   for (const q of [-1, 1]) {
-    const x = q * b.b;
-    c.fillStyle = "#fff";
-    c.shadowColor = "rgba(0,0,0,.4)";
-    c.shadowBlur = 5 * u;
+    const x = q * b.bw,
+      y = q * b.bh;
+    c.fillStyle = q < 0 ? "#fff" : ACCENT;
+    c.shadowColor = "rgba(0,0,0,.35)";
+    c.shadowBlur = 6 * u;
     c.beginPath();
-    c.arc(x, x, 13, 0, 7);
+    c.arc(x, y, 14, 0, 7);
     c.fill();
     c.shadowColor = "transparent";
-    c.strokeStyle = "#1d1a26";
+    c.strokeStyle = "#221c19";
     c.lineWidth = 2;
     c.lineCap = "round";
     c.stroke(
       new Path2D(
         q < 0
-          ? `M${x - 4} ${x - 4}l8 8M${x + 4} ${x - 4}l-8 8`
-          : `M${x - 5} ${x - 5}l10 10M${x - 5} ${x - 1}v-4h4M${x + 5} ${x + 1}v4h-4`,
+          ? `M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8`
+          : `M${x - 5} ${y - 5}l10 10M${x - 5} ${y - 1}v-4h4M${x + 5} ${y + 1}v4h-4`,
       ),
     );
   }
   c.restore();
 }
-const CUTS = [0, 0.4, 0.85, 1.15, 1.35, 1.45, 1.55, 1.65, 1.75];
-/** Opening reel: example photos flick past, then settle into three pieces. */
-function reel(c, W, H, k) {
-  const t = S.introDone ? 9 : introTime,
-    p = S.sample,
-    n = p.items.length;
-  c.fillStyle = "#151719";
-  c.fillRect(0, 0, W, H);
-  if (t < 1.85) {
-    const at = CUTS.filter((v) => v <= t).length - 1,
-      side = Math.max(W, H);
-    c.translate((W - side) / 2, (H - side) / 2);
-    preview.photo(c, p, p.items[(at * 5 + 4) % n], side);
-    return;
-  }
-  const u = t - 1.85,
-    room = H - 200 * k, // the title and button sit below
-    w = Math.min(W * 0.62, H * 0.36, (room * 9) / 16),
-    h = (w * 16) / 9,
-    fan = ease(clamp((u - 1.5) / 0.6, 0, 1));
-  [
-    ["noir", "strip", -1],
-    ["travel", "scatter", 1],
-    ["cherry", "scatter", 0],
-  ].forEach(([theme, motion, side], i) => {
-    if (i > u / 0.5) return;
-    const a = side * fan,
-      s = 1 - Math.abs(a) * 0.1;
-    c.save();
-    c.translate(
-      W / 2 + a * w * 0.47,
-      Math.min(H * 0.42, room / 2 + 8 * k) + Math.abs(a) * w * 0.1,
+/* ---- template pictures ---- */
+const demos = new Map();
+export function demo(id) {
+  if (!demos.has(id)) {
+    const t = templateOf(id),
+      all = [...S.assets.values()].filter((a) => a.sample),
+      order = [1, 0, 4, 3, 2, 5];
+    if (!all.length) return null;
+    demos.set(
+      id,
+      fromTemplate(
+        id,
+        Array.from(
+          { length: Math.min(t.max, 12) },
+          (_, i) => all[order[i % order.length]],
+        ),
+      ),
     );
-    c.rotate(a * 0.16);
-    c.scale(s, s);
-    c.shadowColor = "rgba(0,0,0,.5)";
-    c.shadowBlur = w * 0.11;
-    c.shadowOffsetY = w * 0.05;
-    c.fillStyle = "#000";
-    c.fillRect(-w / 2, -h / 2, w, h);
-    c.shadowColor = "transparent";
-    c.translate(-w / 2, -h / 2);
-    c.beginPath();
-    c.rect(0, 0, w, h);
-    c.clip();
-    drawScene(c, { ...p, theme, motion }, w, h, preview);
-    c.restore();
-  });
+  }
+  return demos.get(id);
 }
+let showId = "",
+  showTime = Infinity,
+  showRaf = 0;
+/** Plays a template once: its photos land one after another. */
+export function present(id) {
+  cancelAnimationFrame(showRaf);
+  showId = id;
+  showTime = Infinity;
+  if (calm() || !demo(id)) return refresh();
+  const t0 = performance.now(),
+    end = timeline(demo(id)).groups[0].duration,
+    run = (n) => {
+      if (S.route !== "home" || showId !== id || document.hidden) {
+        showTime = Infinity;
+        return;
+      }
+      const t = (n - t0) / 1000;
+      showTime = t * 1.35 > end ? Infinity : Math.max(0, t * 1.35);
+      schedule();
+      if (showTime !== Infinity) showRaf = requestAnimationFrame(run);
+    };
+  showRaf = requestAnimationFrame(run);
+}
+/** Opening story, played like the ones people know from social apps. */
+const reel = (c, W, H, k) =>
+  drawStory(c, W, H, S.introDone ? END : introTime, preview, demo, {
+    foot: 92 * k, // room for the button that comes at the end
+  });
 /** A few photos are enough to tell looks apart in a small picture. */
 const sampleOf = (p, change) => {
   const start = timeline(p).groups[S.scene]?.offset || 0;
   return {
     ...p,
     stickers: [],
+    head: 0,
     ...change,
     items: p.items.slice(start, start + 6),
   };
@@ -261,50 +470,77 @@ const sampleOf = (p, change) => {
 function mini(c, kind, a, W, H) {
   const p = S.p,
     item = p?.items[Math.max(0, S.focus)];
-  if (kind === "demo") drawScene(c, S.sample, W, H, preview);
-  else if (kind === "item") p.items[a] && preview.photo(c, p, p.items[a], W);
-  else if (kind === "look") preview.photo(c, p, { ...item, filter: a }, W);
+  if (kind === "tpl") drawScene(c, demo(a), W, H, preview);
+  else if (kind === "art") drawShelf(c, a, W);
+  else if (kind === "item") {
+    const i = p.items.find((v) => v.id === a);
+    if (i) preview.photo(c, p, i, W);
+  } else if (kind === "look") preview.photo(c, p, { ...item, filter: a }, W);
   else if (kind === "layout")
     drawScene(c, sampleOf(p, { motion: a }), W, H, preview);
   else if (kind === "theme")
     drawScene(c, sampleOf(p, { theme: a }), W, H, preview);
-  else if (kind === "frame") {
-    const q = { ...item, frame: a === "1", stickers: [] },
-      shape = cardShape(p, q),
-      w = Math.min(W * 0.8, (H * 0.9) / shape.h);
-    c.drawImage(preview.ground(p, W, H), 0, 0);
-    c.drawImage(
-      preview.tile(p, q, w, { number: Math.max(0, S.focus) + 1 }),
-      (W - w) / 2,
-      (H - w * shape.h) / 2,
-    );
-  }
+  else if (kind === "paper")
+    c.drawImage(preview.ground({ ...p, pattern: a }, W * 2, H * 2), 0, 0);
 }
 let revision = 0;
+/** Something in the piece changed: every small picture is drawn again. */
 export function paint() {
   revision++;
   schedule();
 }
+/** Only the layout changed: pictures that are still right stay as they are. */
+export const refresh = () => schedule();
 function schedule() {
   raf ||= requestAnimationFrame(() => {
     raf = 0;
     draw();
   });
 }
+const FIXED = ["tpl", "art"]; // independent of the open piece
+let loaded = 0;
+export const fresh = () => {
+  loaded++;
+  paint();
+};
 function draw() {
-  if (!preview) return;
-  const k = Math.min(3, Math.max(1, devicePixelRatio || 1));
+  if (!preview || !S.sample) return;
+  const k = Math.min(3, Math.max(1, devicePixelRatio || 1)),
+    busy =
+      g ||
+      S.playing ||
+      zoom.moving ||
+      glide.moving ||
+      page.moving ||
+      turn.moving;
+  let quota = 2,
+    waiting = false;
   for (const cv of document.querySelectorAll("canvas[data-t]")) {
     const [kind, arg] = cv.dataset.t.split("|"),
-      live = ["stage", "reel", "loop"].includes(kind);
-    if (!live && (g || S.playing || flyRaf)) continue;
+      live = ["stage", "reel", "loop", "draft"].includes(kind),
+      showing = kind === "tpl" && arg === showId;
+    // Small pictures wait while something moves; new ones come a few a frame.
+    if (!live && busy && (cv.sig || quota-- <= 0)) {
+      waiting = true;
+      continue;
+    }
+    if (!S.p && !["tpl", "art", "reel", "draft", "ambient"].includes(kind))
+      continue;
     const W = Math.round(cv.clientWidth * k),
       H = Math.round(cv.clientHeight * k);
-    if (!W || !H || (!S.p && ["stage", "loop"].includes(kind)) || !S.sample)
+    if (!W || !H) continue;
+    if (kind === "ambient") {
+      ambient(cv);
       continue;
-    const sig = `${revision}|${cv.dataset.t}|${W}|${H}`;
+    }
+    const sig = FIXED.includes(kind)
+      ? `${loaded}|${cv.dataset.t}|${W}|${H}|${showing ? showTime : ""}`
+      : `${revision}|${S.focus}|${S.scene}|${cv.dataset.t}|${W}|${H}`;
     if (!live && cv.sig === sig) continue;
     cv.sig = sig;
+    if (kind === "stage" && S.p) {
+      if (cv.width) notice(cv, cv.clientWidth, cv.clientHeight);
+    }
     if (cv.width !== W) cv.width = W;
     if (cv.height !== H) cv.height = H;
     const c = cv.getContext("2d");
@@ -315,31 +551,77 @@ function draw() {
     else if (kind === "reel") reel(c, W, H, k);
     else if (kind === "loop")
       drawScene(c, S.p, W, H, preview, { time: loopTime });
+    else if (kind === "draft") pick.drawDraft(c, W, H, k, preview);
+    else if (showing && showTime !== Infinity)
+      drawScene(c, demo(arg), W, H, preview, { time: showTime });
     else mini(c, kind, arg, W, H);
     c.restore();
     if (kind === "stage") cv.dataset.ready = String(preview.ready(S.p));
   }
+  if (waiting && !g) schedule();
+}
+/** The colours of the piece, blurred by CSS, light the room behind it. */
+function ambient(cv) {
+  const p =
+    S.route === "home" || S.route === "intro"
+      ? demo(TEMPLATES[S.tpl]?.id)
+      : S.route === "browse"
+        ? pick.draft()
+        : S.p || demo(TEMPLATES[S.tpl]?.id);
+  if (!p) return;
+  const sig = `${loaded}|${revision}|${p.id}|${p.items.length}|${S.scene}`;
+  if (cv.sig === sig) return;
+  cv.sig = sig;
+  const [w, h] = [36, Math.round(36 / ratio(p))];
+  cv.width = w;
+  cv.height = h;
+  drawScene(
+    cv.getContext("2d"),
+    { ...p, stickers: [] },
+    w,
+    h,
+    preview,
+    S.route === "edit" ? { scene: S.scene } : {},
+  );
 }
 /* ---- motion ---- */
+let introFrom = 0;
 export function showIntro() {
   cancelAnimationFrame(introRaf);
-  S.introDone = still();
+  S.introDone = calm();
+  introTime = 0;
   app.render();
   if (S.introDone) return;
-  const t0 = performance.now(),
-    step = (n) => {
-      if (S.route !== "intro" || S.introDone) return;
-      introTime = Math.max(0, (n - t0) / 1000);
-      if (introTime > 4.1) {
-        S.introDone = true;
-        app.render();
-        return;
-      }
-      schedule();
-      introRaf = requestAnimationFrame(step);
-    };
-  introTime = 0;
+  introFrom = performance.now();
+  let scene = 0;
+  const step = (n) => {
+    if (S.route !== "intro" || S.introDone) return;
+    introTime = clamp((n - introFrom) / 1000, 0, END);
+    if (introTime >= END) {
+      S.introDone = true;
+      return app.render();
+    }
+    if (sceneAt(introTime) !== scene) {
+      scene = S.introScene = sceneAt(introTime);
+      app.render();
+    }
+    const bar = document.querySelector("#app .story .on i");
+    if (bar)
+      bar.style.transform = `scaleX(${(introTime - SCENES[scene]) / ((SCENES[scene + 1] || END) - SCENES[scene])})`;
+    schedule();
+    introRaf = requestAnimationFrame(step);
+  };
+  S.introScene = 0;
   introRaf = requestAnimationFrame(step);
+}
+/** Forward or back one scene. */
+export function turnStory(k) {
+  const n = sceneAt(introTime) + k;
+  if (n >= SCENES.length) {
+    S.introDone = true;
+    return app.render();
+  }
+  introFrom = performance.now() - SCENES[Math.max(0, n)] * 1000;
 }
 export function stop() {
   cancelAnimationFrame(playRaf);
@@ -378,10 +660,10 @@ export function play() {
   app.render();
   playRaf = requestAnimationFrame(step);
 }
-/** Repeats the piece inside the save sheet while a file is being made. */
+/** Repeats the piece inside the save sheet. */
 export function loop() {
   cancelAnimationFrame(playRaf);
-  if (still()) loopTime = Infinity;
+  if (calm()) loopTime = Infinity;
   const t0 = performance.now(),
     step = (n) => {
       if (!document.querySelector('canvas[data-t="loop"]')) return;
@@ -389,71 +671,83 @@ export function loop() {
       schedule();
       playRaf = requestAnimationFrame(step);
     };
-  if (!still()) playRaf = requestAnimationFrame(step);
+  if (!calm()) playRaf = requestAnimationFrame(step);
   else schedule();
 }
-function fly(to) {
-  cancelAnimationFrame(flyRaf);
-  flyRaf = 0;
-  if (still()) {
-    z = to;
-    paint();
-    return;
-  }
-  const from = z,
-    t0 = performance.now(),
-    step = (n) => {
-      const t = clamp((n - t0) / 440, 0, 1);
-      z = from + (to - from) * ease(t);
-      flyRaf = t < 1 ? requestAnimationFrame(step) : 0;
-      if (flyRaf) schedule();
-      else paint();
-    };
-  flyRaf = requestAnimationFrame(step);
-}
+let sharpen = 0;
+/** Reads the larger photo only once the card has arrived. */
+const later = (id) => {
+  clearTimeout(sharpen);
+  sharpen = setTimeout(
+    () => S.focus >= 0 && preview.sharpen(id).catch(() => {}),
+    calm() ? 0 : 480,
+  );
+};
 export function openCard(i, sheet = "") {
   const was = S.focus;
   stop();
   Object.assign(S, { focus: i, sheet, sel: null, scene: sceneOf(S.p, i) });
-  if (S.coach) app.seenCoach();
-  zi = i;
   if (was < 0) {
-    z = 0.001;
-    fly(1);
-  } else z = 1;
-  preview.sharpen(S.p.items[i].assetId).catch(() => {});
+    zi = i;
+    under = null;
+    zoom.to(1);
+  } else if (was !== i) {
+    const near = Math.abs(was - i) === 1;
+    zi = i;
+    underKey = "";
+    if (near)
+      turn.set(turn.value + (i - was) * (S.size.land ? 500 : S.size.w)).to(0);
+    zoom.set(1);
+  }
+  later(S.p.items[i].assetId);
   app.render();
 }
-export function closeCard() {
+export function closeCard(velocity) {
   Object.assign(S, { focus: -1, sheet: "", sel: null });
-  fly(0);
-  preview.sharpen(null);
+  clearTimeout(sharpen);
+  turn.set(0);
+  settle();
+  zoom.to(0, velocity);
   app.render();
 }
 /** Forgets zoom and gestures when another piece opens or a card disappears. */
 export function reset() {
   stop();
-  cancelAnimationFrame(flyRaf);
-  flyRaf = 0;
-  g = null;
+  clearTimeout(hold);
+  g = lift = under = old = null;
   pointers.clear();
-  dx = 0;
-  z = S.focus >= 0 ? 1 : 0;
+  page.set(0);
+  turn.set(0);
+  raise.set(0);
+  glide.set(1);
+  blend.set(1);
   zi = S.focus;
+  zoom.set(S.focus >= 0 ? 1 : 0);
 }
-export function step(k) {
-  if (!pane(k)) return;
+export function step(k, velocity) {
+  if (!pane(k)) return page.to(0, velocity);
+  stop();
+  const w = rect(...lastBox).w + 16,
+    x = page.value + k * w;
   if (S.sheet === "theme")
-    app.edit((p) => (p.theme = THEME_IDS[THEME_IDS.indexOf(p.theme) + k]));
-  else {
-    stop();
-    S.scene += k;
-    app.render();
-  }
+    app.edit(
+      (p) => {
+        const list = themesFor(p);
+        p.theme = list[list.indexOf(p.theme) + k];
+      },
+      { quiet: true },
+    );
+  else S.scene += k;
+  settle();
+  page.set(x).to(0, velocity);
+  app.render();
 }
 /* ---- fingers ---- */
+let lastBox = [390, 600],
+  hold = 0;
 const point = (e, el) => {
   const r = el.getBoundingClientRect();
+  lastBox = [el.clientWidth, el.clientHeight];
   return {
     x: e.clientX - r.left,
     y: e.clientY - r.top,
@@ -461,53 +755,62 @@ const point = (e, el) => {
     H: el.clientHeight,
   };
 };
+const cardAt = (lx, ly, skip = -1) => {
+  for (const c of [...hits].reverse()) {
+    if (c.index === skip) continue;
+    const ax = lx - c.x,
+      ay = ly - c.y,
+      px = ax * Math.cos(c.angle) + ay * Math.sin(c.angle),
+      py = -ax * Math.sin(c.angle) + ay * Math.cos(c.angle);
+    if (Math.abs(px) < c.w / 2 && Math.abs(py) < c.h / 2) return { c, py };
+  }
+  return null;
+};
 function hit({ x, y, W, H }) {
   const B = base(W, H),
     b = selBox(W, H);
   if (b)
     for (const q of [-1, 1]) {
-      const hx = b.cx + q * b.b * (Math.cos(b.r) - Math.sin(b.r)),
-        hy = b.cy + q * b.b * (Math.sin(b.r) + Math.cos(b.r));
+      const ox = q * b.bw,
+        oy = q * b.bh,
+        hx = b.cx + ox * Math.cos(b.r) - oy * Math.sin(b.r),
+        hy = b.cy + ox * Math.sin(b.r) + oy * Math.cos(b.r);
       if (Math.hypot(x - hx, y - hy) < 24)
         return { zone: q < 0 ? "remove" : "turn", b };
     }
-  const s = [...stickers()]
-    .reverse()
-    .find(
-      (q) =>
-        Math.hypot(x - B.x - q.x * B.w, y - B.y - q.y * B.h) <
-        Math.max(24, (q.size * B.w) / 2),
+  const s = [...stickers()].reverse().find((q) => {
+    const d = stickerBox(q, B.w, preview.images),
+      ax = x - B.x - q.x * B.w,
+      ay = y - B.y - q.y * B.h,
+      a = q.rotation || 0;
+    return (
+      Math.abs(ax * Math.cos(a) + ay * Math.sin(a)) < Math.max(20, d.w / 2) &&
+      Math.abs(-ax * Math.sin(a) + ay * Math.cos(a)) < Math.max(20, d.h / 2)
     );
+  });
   if (s) return { zone: "sticker", id: s.id, from: { ...s } };
   const lx = x - B.x,
     ly = y - B.y,
     out = lx < 0 || lx > B.w || ly < 0 || ly > B.h;
   if (S.focus >= 0) {
-    const [, by, bs] = B.shape.box;
-    return { zone: out ? "out" : ly > (by + bs) * B.w ? "text" : "photo" };
+    const [, by, , bh] = B.shape.box;
+    return { zone: out ? "out" : ly > (by + bh) * B.w ? "text" : "photo" };
   }
-  if (out) return { zone: lx < 0 ? "prev" : lx > B.w ? "next" : "out" };
-  for (const c of [...hits].reverse()) {
-    const ax = lx - c.x,
-      ay = ly - c.y,
-      px = ax * Math.cos(c.angle) + ay * Math.sin(c.angle),
-      py = -ax * Math.sin(c.angle) + ay * Math.cos(c.angle);
-    if (Math.abs(px) < c.w / 2 && Math.abs(py) < c.h / 2) {
-      const shape = cardShape(S.p, S.p.items[c.index], isCut(S.p));
-      return {
-        zone:
-          shape.text && py + c.h / 2 > (shape.box[1] + shape.box[2]) * c.w
-            ? "text"
-            : "photo",
-        card: c.index,
-      };
-    }
-  }
-  return { zone: "ground" };
+  if (out) return { zone: "out" };
+  const f = cardAt(lx, ly);
+  if (!f) return { zone: "ground" };
+  const q = cardShape(S.p, S.p.items[f.c.index], isCut(S.p));
+  return {
+    zone:
+      q.text && f.py + f.c.h / 2 > (q.box[1] + q.box[3]) * f.c.w
+        ? "text"
+        : "photo",
+    card: f.c.index,
+  };
 }
 const snap = (r) => {
   const n = (Math.round(r / (Math.PI / 2)) * Math.PI) / 2,
-    v = Math.abs(r - n) < 0.07 ? n : r;
+    v = Math.abs(r - n) < 0.05 ? n : r;
   return Math.atan2(Math.sin(v), Math.cos(v));
 };
 export const tune = (fn, opts) =>
@@ -517,19 +820,30 @@ export const tune = (fn, opts) =>
     fn(q);
     q.x = clamp(q.x, 0, 1);
     q.y = clamp(q.y, 0, 1);
-    q.size = clamp(q.size, 0.05, 0.65);
+    q.size = clamp(q.size, q.kind === "text" ? 0.025 : 0.05, 0.65);
     q.rotation = snap(q.rotation);
   }, opts);
+const boxOf = (p, item) => cardShape(p, item, isCut(p)).box;
 /** Moves or zooms the opened photo and keeps it covering its frame. */
 export const reframe = (fn, opts) =>
   app.edit((p) => {
     const item = p.items[S.focus],
-      a = S.assets.get(item.assetId) || preview.size(item.assetId),
+      a = preview.size(item.assetId) || S.assets.get(item.assetId),
+      [, , bw, bh] = boxOf(p, item),
       next = { ...item.crop };
     fn(next);
-    item.crop = cropRect(a?.width || 1, a?.height || 1, 1, next).crop;
+    item.crop = cropRect(a?.width || 1, a?.height || 1, bw, next, bh).crop;
   }, opts);
+/** Whether the opened photo has more to show in the direction of a drag. */
+function roomToMove(sideways) {
+  const item = S.p.items[S.focus],
+    a = preview.size(item.assetId) || S.assets.get(item.assetId),
+    [, , bw, bh] = boxOf(S.p, item),
+    r = cropRect(a?.width || 1, a?.height || 1, bw, item.crop, bh);
+  return sideways ? r.w - bw > bw * 0.02 : r.h - bh > bh * 0.02;
+}
 const live = () => ({ key: "gesture" + gesture, quiet: true });
+const BIN = 84; // the strip at the bottom of the canvas that removes a photo
 export function down(e, el) {
   if (S.busy) return;
   if (S.playing) {
@@ -543,9 +857,11 @@ export function down(e, el) {
   el.focus({ preventScroll: true });
   pointers.set(e.pointerId, p);
   gesture++;
+  clearTimeout(hold);
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()],
       q = selected();
+    drop();
     g = {
       two: true,
       moved: true,
@@ -554,24 +870,50 @@ export function down(e, el) {
       from: q && { ...q },
       crop: S.focus >= 0 && { ...S.p.items[S.focus].crop },
     };
-    dx = 0;
+    page.to(0);
+    turn.to(0);
     return;
   }
   const h = hit(p);
   g = {
     ...h,
     p,
+    el,
     moved: false,
+    speed: new Speed(),
+    page: page.value,
     crop: S.focus >= 0 && { ...S.p.items[S.focus].crop },
   };
+  g.speed.add(p.x, p.y, e.timeStamp);
+  page.stop();
   touching = S.focus >= 0 && h.zone === "photo";
+  g.again = h.zone === "sticker" && S.sel === h.id;
   if (h.zone === "sticker" && S.sel !== h.id) {
     S.sel = h.id;
     if (S.sheet !== "adjust") S.sheet = "";
     app.render();
   } else schedule();
+  // Holding a photo picks it up, to trade places or be thrown away.
+  if (S.focus < 0 && h.card >= 0 && S.p.items.length > 1)
+    hold = setTimeout(() => {
+      if (!g || g.moved) return;
+      g.moved = true;
+      g.zone = "lift";
+      lift = { index: h.card, dx: 0, dy: 0, over: -1 };
+      S.lifting = true;
+      S.sel = null;
+      S.sheet = "";
+      raise.to(1);
+      app.render();
+    }, 260);
 }
-export function move(e, el) {
+function drop() {
+  if (!lift) return;
+  lift = null;
+  raise.set(0);
+  S.lifting = S.binning = false;
+}
+export function moveTo(e, el) {
   if (!g || !pointers.has(e.pointerId)) return;
   const p = point(e, el);
   pointers.set(e.pointerId, p);
@@ -589,12 +931,44 @@ export function move(e, el) {
       reframe((c) => (c.zoom = clamp(g.crop.zoom * k, 1, 5)), live());
     return;
   }
+  g.speed.add(p.x, p.y, e.timeStamp);
   const mx = p.x - g.p.x,
     my = p.y - g.p.y;
+  if (g.zone === "lift") {
+    const R = rect(p.W, p.H),
+      f = cardAt(p.x - R.x, p.y - R.y, lift.index),
+      bin = p.y > p.H - BIN;
+    Object.assign(lift, {
+      dx: mx / R.w,
+      dy: my / R.h,
+      over: f && !bin ? f.c.index : -1,
+    });
+    if (bin !== !!S.binning) {
+      S.binning = bin;
+      app.render();
+    }
+    schedule();
+    return;
+  }
   if (!g.moved && Math.hypot(mx, my) < 7) return;
-  g.moved = true;
+  if (!g.moved) {
+    clearTimeout(hold);
+    g.moved = true;
+    const sideways = Math.abs(mx) > Math.abs(my);
+    // A photo that already shows edge to edge passes the drag on to the page.
+    if (S.focus >= 0 && ["photo", "out", "text"].includes(g.zone))
+      if (g.zone !== "photo" || !roomToMove(sideways)) {
+        g.zone = sideways ? "turn-card" : "pull";
+        touching = false;
+      }
+  }
   const B = base(p.W, p.H);
-  if (g.zone === "turn") {
+  if (g.zone === "turn-card") {
+    const free = S.p.items[S.focus + (mx < 0 ? 1 : -1)];
+    turn.set(free ? mx : mx * 0.25);
+  } else if (g.zone === "pull") {
+    zoom.set(clamp(1 - Math.max(0, my) / 420, 0.45, 1));
+  } else if (g.zone === "turn") {
     const { b } = g,
       a0 = Math.atan2(g.p.y - b.cy, g.p.x - b.cx),
       a1 = Math.atan2(p.y - b.cy, p.x - b.cx),
@@ -612,32 +986,76 @@ export function move(e, el) {
       q.y = g.from.y + my / B.h;
     }, live());
   else if (S.focus >= 0 && g.zone === "photo") {
-    const s = B.shape.box[2] * B.w;
+    const [, , bw, bh] = B.shape.box;
     reframe((c) => {
-      c.x = g.crop.x + mx / s;
-      c.y = g.crop.y + my / s;
+      c.x = g.crop.x + mx / (bw * B.w);
+      c.y = g.crop.y + my / (bh * B.w);
     }, live());
-  } else if (S.focus < 0) {
-    dx = pane(mx < 0 ? 1 : -1) ? mx : mx * 0.2;
-    schedule();
-  }
+  } else if (S.focus < 0)
+    page.set(g.page + (pane(mx < 0 ? 1 : -1) ? mx : mx * 0.22));
 }
 export function up(e) {
   if (!pointers.delete(e.pointerId) || pointers.size) return;
+  clearTimeout(hold);
   const was = g,
-    slid = dx;
+    cancel = e.type === "pointercancel";
   g = null;
   touching = false;
-  dx = 0;
   if (!was) return;
-  if (was.moved || e.type === "pointercancel") {
-    if (Math.abs(slid) > 48 && e.type !== "pointercancel")
-      step(slid < 0 ? 1 : -1);
+  const [vx, vy] = was.speed?.get() || [0, 0];
+  if (was.zone === "lift") {
+    const { index, over } = lift,
+      bin = S.binning;
+    if (!cancel && bin) {
+      drop();
+      return app.removePhoto(index);
+    }
+    if (!cancel && over >= 0)
+      app.edit(
+        ({ items }) =>
+          ([items[index], items[over]] = [items[over], items[index]]),
+        { quiet: true },
+      );
+    else if (seen) {
+      // Let go in empty space: it floats back to its own place.
+      move = { from: new Map(seen.places), rect: null };
+      glide.set(0).to(1);
+    }
+    drop();
+    app.render();
+    return;
+  }
+  if (was.zone === "turn-card") {
+    const k = turn.value < 0 ? 1 : -1,
+      go =
+        !cancel &&
+        S.p.items[S.focus + k] &&
+        (Math.abs(turn.value) > lastBox[0] * 0.28 || Math.abs(vx) > 420);
+    if (go) openCard(S.focus + k, S.sheet);
+    else turn.to(0, vx);
+    return;
+  }
+  if (was.zone === "pull") {
+    if (!cancel && (zoom.value < 0.8 || vy > 520)) closeCard();
+    else zoom.to(1);
+    return;
+  }
+  if (was.moved || cancel) {
+    if (page.value) {
+      const far = Math.abs(page.value) > 56 || Math.abs(vx) > 380;
+      if (far && !cancel) step(page.value < 0 ? 1 : -1, vx);
+      else page.to(0, vx);
+    }
     app.render();
     return;
   }
   if (was.zone === "remove") return app.dropSticker();
-  if (was.zone === "sticker" || was.zone === "turn") return schedule();
+  if (was.zone === "sticker") {
+    // A second tap on chosen lettering opens it for typing.
+    if (was.again && selected()?.kind === "text") app.open("words");
+    return schedule();
+  }
+  if (was.zone === "turn") return schedule();
   if (S.sel) {
     S.sel = null;
     S.sheet = "";
@@ -649,10 +1067,11 @@ export function up(e) {
     else app.open(was.zone === "text" ? "text" : "adjust");
     return;
   }
-  if (was.zone === "prev" || was.zone === "next")
-    return step(was.zone === "next" ? 1 : -1);
-  if (was.zone === "ground") app.open("bg");
-  else if (was.card >= 0) openCard(was.card, was.zone === "text" ? "text" : "");
+  if (was.zone === "ground") {
+    spot = { x: was.p.x, y: was.p.y };
+    app.nextColor();
+  } else if (was.card >= 0)
+    openCard(was.card, was.zone === "text" ? "text" : "");
   else if (S.sheet) app.shut();
 }
 export function wheel(e) {
@@ -671,19 +1090,19 @@ export function key(e) {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     }[e.key],
-    zoom = e.key === "+" || e.key === "=" ? 1.1 : e.key === "-" ? 0.9 : 0,
+    zoomBy = e.key === "+" || e.key === "=" ? 1.1 : e.key === "-" ? 0.9 : 0,
     del = e.key === "Delete" || e.key === "Backspace";
   if (
     e.metaKey ||
     e.ctrlKey ||
-    !(v || zoom || del || ["Enter", " "].includes(e.key))
+    !(v || zoomBy || del || ["Enter", " "].includes(e.key))
   )
     return;
   e.preventDefault();
   if (S.sel) {
     const opts = { key: "keys" + S.sel };
     if (v) tune((q) => ((q.x += v[0] * 0.02), (q.y += v[1] * 0.02)), opts);
-    else if (zoom) tune((q) => (q.size *= zoom), opts);
+    else if (zoomBy) tune((q) => (q.size *= zoomBy), opts);
     else if (del) app.dropSticker();
     else {
       S.sel = null;
@@ -692,13 +1111,14 @@ export function key(e) {
   } else if (S.focus >= 0) {
     const opts = { key: "keys" + S.focus };
     if (v) reframe((c) => ((c.x += v[0] * 0.05), (c.y += v[1] * 0.05)), opts);
-    else if (zoom) reframe((c) => (c.zoom = clamp(c.zoom * zoom, 1, 5)), opts);
+    else if (zoomBy)
+      reframe((c) => (c.zoom = clamp(c.zoom * zoomBy, 1, 5)), opts);
     else if (del) app.removePhoto(S.focus);
     else app.open("text");
   } else if (v?.[0]) step(v[0]);
-  else if (!v && !zoom && !del) openCard(hits[0]?.index || 0);
+  else if (!v && !zoomBy && !del) openCard(hits[0]?.index || 0);
 }
-/** Picture for the home screen and library, from what is already on screen. */
+/** Picture for the library, drawn from what is already on screen. */
 export function snapshot(p) {
   const c = document.createElement("canvas");
   c.width = 480;

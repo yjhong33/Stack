@@ -1,6 +1,7 @@
 import { S, app, MODAL } from "./state.js";
 import {
   RATIOS,
+  BACKGROUNDS,
   assetIds,
   createProject,
   clamp,
@@ -19,7 +20,6 @@ import {
   migrateLegacy,
   canvasBlob,
   decode,
-  SAMPLE_NAMES,
 } from "./media.js";
 import { createPreview } from "./render.js";
 import {
@@ -31,11 +31,15 @@ import {
 import { backupAll, restoreBackup } from "./backup.js";
 import { shareFiles, isNative } from "./platform.js";
 import { ART } from "./stickers.js";
+import { TEMPLATES, fromTemplate } from "./templates.js";
 import * as native from "./nativeAssets.js";
 import * as stage from "./stage.js";
 import * as pick from "./picker.js";
+import * as home from "./home.js";
+import * as guide from "./guide.js";
+import { calm, Speed } from "./motion.js";
 import { patch } from "./patch.js";
-import { screen, esc, libraryGrid } from "./screens.js";
+import { screen, esc } from "./screens.js";
 
 const $ = (s) => document.querySelector(s),
   root = $("#app"),
@@ -65,10 +69,13 @@ function cleanUrls() {
       urls.delete(blob);
     }
 }
-const getAsset = async (id) => S.assets.get(id) || store.getAsset(id);
-const preview = createPreview(getAsset, () => stage.paint());
+const getAsset = async (id) =>
+  S.assets.get(id) || pick.stand(id) || store.getAsset(id);
+const preview = createPreview(getAsset, () => stage.fresh());
 stage.setPreview(preview);
 const prepare = (p) => preview.prepare(p).catch((e) => app.toast(e.message));
+const demos = () => TEMPLATES.forEach((t) => prepare(stage.demo(t.id)));
+app.refresh = () => stage.refresh();
 
 app.toast = (text, undo = false) => {
   const el = $("#toast");
@@ -138,9 +145,50 @@ function measure() {
 app.render = () => {
   measure();
   patch(root, screen());
-  if (S.pick && ["browse"].includes(S.route)) pick.hydrate(root);
+  if (S.route === "home") home.arrange();
+  if (S.route === "browse" && S.pick) {
+    pick.arrange();
+    pick.hydrate(root);
+  }
+  guide.place();
   stage.paint();
 };
+/* Screens and sheets that leave are moved to a layer of their own and fade out
+   there, so the next one can be used at once. */
+const ghosts = $("#ghosts");
+function leave(el, frames, duration = 240) {
+  if (!el || calm()) return;
+  const style = el.style.transform;
+  for (const n of [el, ...el.querySelectorAll("*")]) {
+    for (const name of [
+      "data-a",
+      "data-g",
+      "data-t",
+      "data-i",
+      "data-key",
+      "id",
+    ])
+      n.removeAttribute(name);
+  }
+  ghosts.append(el);
+  if (style) frames[0].transform = style;
+  const a = el.animate(frames, {
+    duration,
+    easing: "cubic-bezier(.4,0,.6,1)",
+    fill: "forwards",
+  });
+  a.onfinish = a.oncancel = () => el.remove();
+}
+const DEPTH = {
+  intro: 0,
+  home: 1,
+  library: 2,
+  settings: 2,
+  browse: 2,
+  privacy: 3,
+  edit: 3,
+};
+const SPRING = "cubic-bezier(.2,.9,.25,1)";
 let shown = "";
 function focusSheet() {
   // Move focus into a sheet when it opens, and back when it closes.
@@ -158,8 +206,8 @@ function focusSheet() {
 app.open = (sheet) => {
   stage.stop();
   S.editKey = "";
-  if (S.coach) app.seenCoach();
-  if (sheet !== "adjust") S.sel = null;
+  S.tones = false;
+  if (!["adjust", "words"].includes(sheet)) S.sel = null;
   if (sheet === "photos") {
     const start = S.scene * perScene(S.p);
     if (Math.floor(S.photo / perScene(S.p)) !== S.scene) S.photo = start;
@@ -168,50 +216,129 @@ app.open = (sheet) => {
   app.render();
   focusSheet();
 };
-app.shut = () => {
+app.shut = (speed = 0) => {
   if (S.busy && MODAL.includes(S.sheet)) {
     if (!aborter) return;
     aborter.abort();
   }
+  const sheet = root.querySelector(".sheet"),
+    dim = root.querySelector(".dim"),
+    words = root.querySelector('[data-i="words"]');
+  leave(dim, [{ opacity: 1 }, { opacity: 0 }], 200);
+  leave(
+    sheet,
+    [{ transform: "none" }, { transform: "translateY(102%)" }],
+    speed > 900 ? 160 : 240,
+  );
   if (S.sheet === "out") dropOutput();
-  if (S.sheet === "src" && S.route !== "edit") S.adding = false;
   S.sheet = "";
   S.editKey = "";
+  if (words && !words.value.trim() && stage.selected())
+    return app.dropSticker();
   document.activeElement?.blur?.();
   app.render();
   focusSheet();
 };
-app.seenCoach = () => {
-  S.coach = false;
-  store.setSetting("coach-v2", true).catch(() => {});
-};
 app.go = async (route, { replace = false } = {}) => {
-  if (S.route === "edit" && route !== "browse" && route !== "denied")
-    await flushSave();
+  if (S.route === "edit" && route !== "browse") await flushSave();
   if (route === "home" || route === "library") await refresh();
   stage.stop();
-  Object.assign(S, { route, sheet: "", sel: null, focus: -1, peek: null });
+  const from = S.route,
+    way = Math.sign((DEPTH[route] || 0) - (DEPTH[from] || 0)),
+    picture = picturePlace(from, route),
+    old = root.querySelector(".view");
+  Object.assign(S, {
+    route,
+    sheet: "",
+    sel: null,
+    focus: -1,
+    peek: null,
+    tour: null,
+    tones: false,
+  });
   stage.reset();
   shown = "";
-  if (route === "home" && !S.projects.length) prepare(S.sample);
+  if (route !== "edit") demos();
+  if (from !== route)
+    leave(
+      old,
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: `translateX(${way * -28}px)` },
+      ],
+      200,
+    );
   const hash = "#" + route;
   if (location.hash !== hash)
     history[replace ? "replaceState" : "pushState"]({ route }, "", hash);
   app.render();
+  if (route === "home") home.opened();
+  if (from !== route && !calm())
+    root.querySelector(".view").animate(
+      [
+        {
+          opacity: 0,
+          transform: picture ? "none" : `translateX(${way * 44}px)`,
+        },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: picture ? 260 : 420, easing: SPRING },
+    );
+  if (picture) land(route, picture);
   root.querySelector("h1")?.focus({ preventScroll: true });
+  const tour = { home: "home", browse: "pick", edit: "edit" }[route];
+  if (tour === "pick") return;
+  if (tour) setTimeout(() => S.route === route && guide.begin(tour), 700);
 };
+/** The picture both screens share travels from one to the other. */
+function picturePlace(from, to) {
+  const el =
+    from === "home" && to === "browse"
+      ? root.querySelector(`.tpl[data-n="${S.tpl}"]`)
+      : to === "edit" && from === "browse"
+        ? root.querySelector('canvas[data-t="draft"]')
+        : to === "edit" && opening
+          ? opening
+          : null;
+  if (!el?.isConnected) return null;
+  const r = el.getBoundingClientRect();
+  if (from !== "browse") return r;
+  const { box } = pick.spots(r.width, r.height);
+  return (
+    box && {
+      left: r.left + box.x,
+      top: r.top + box.y,
+      width: box.w,
+      height: box.h,
+    }
+  );
+}
+let opening = null; // the thumbnail a piece is opened from
+function land(route, r) {
+  if (route === "edit") return stage.arrive(r);
+  const el = root.querySelector(".draft"),
+    b = el.getBoundingClientRect(),
+    k = r.height / b.height;
+  el.animate(
+    [
+      {
+        transform: `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(${k})`,
+      },
+      { transform: "none" },
+    ],
+    { duration: 520, easing: "cubic-bezier(.2,1,.3,1)" },
+  );
+}
 window.addEventListener("popstate", async () => {
   const stay = () => history.pushState({ route: S.route }, "", "#" + S.route);
   if (S.busy) return stay();
-  if (S.peek) return ((S.peek = null), stay(), app.render());
+  if (S.tour) return (stay(), guide.skip());
+  if (S.peek) return (stay(), pick.unpeek());
   if (S.sheet) return (stay(), app.shut());
   if (S.focus >= 0) return (stay(), stage.closeCard());
   let to = location.hash.slice(1) || "home";
   if ((to === "edit" && !S.p) || (to === "browse" && !S.pick)) to = "home";
-  if (
-    !["home", "browse", "edit", "library", "settings", "privacy"].includes(to)
-  )
-    to = "home";
+  if (!Object.keys(DEPTH).includes(to)) to = "home";
   try {
     await app.go(to, { replace: true });
   } catch (e) {
@@ -225,7 +352,6 @@ async function refresh() {
   S.projects = (await store.listProjects()).sort(
     (a, b) => b.updatedAt - a.updatedAt,
   );
-  S.work = clamp(S.work, 0, Math.max(0, S.projects.length - 1));
   cleanUrls();
 }
 async function flushSave() {
@@ -310,7 +436,7 @@ function travel(from, to) {
 /* ---- pieces ---- */
 function enter(p) {
   stage.stop();
-  preview.reset();
+  preview.reset(assetIds(p));
   Object.assign(S, {
     p,
     undo: [],
@@ -323,7 +449,7 @@ function enter(p) {
     saveFailed: false,
     adding: false,
     pick: null,
-    stickerPage: 0,
+    draft: null,
   });
   pick.forget();
   prepare(p);
@@ -334,15 +460,23 @@ async function start(assets, extra = {}) {
   const days = assets.map((a) => a.date).filter(Boolean),
     count = (d) => days.filter((v) => v === d).length,
     main = days.reduce((a, d) => (count(d) > count(a) ? d : a), days[0]);
-  enter(
-    createProject(assets, {
-      title: main ? pick.dayLabel(main) : "새 스택",
-      ...extra,
-    }),
-  );
+  const own = !assets.every((a) => a.sample);
+  const p = {
+    ...clone(S.draft || fromTemplate("diary")),
+    id: crypto.randomUUID(),
+    items: createProject(assets).items,
+    title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
+    ...(own ? {} : { sample: true }),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    ...extra,
+  };
+  assets.forEach((a, i) => {
+    if (a.sample) p.items[i].caption = a.name;
+  });
+  enter(p);
   S.dirty = true;
   later();
-  S.coach = !(await store.getSetting("coach-v2"));
   // Leaving the picker in history would lead back to an empty screen.
   await app.go("edit", { replace: S.route === "browse" });
 }
@@ -368,14 +502,13 @@ async function use(assets) {
   if (!S.adding) return start(assets);
   S.adding = false;
   S.pick = null;
-  const room = 24 - S.p.items.length,
+  const room = (S.p.max || 24) - S.p.items.length,
     added = createProject(assets.slice(0, room)).items;
   if (S.route !== "edit") await app.go("edit", { replace: true });
+  S.scene = Math.floor(S.p.items.length / perScene(S.p));
   app.edit((p) => p.items.push(...added));
   S.photo = S.p.items.length - added.length;
-  S.scene = Math.floor(S.photo / perScene(S.p));
   prepare(S.p);
-  app.open("photos");
 }
 app.removePhoto = (i) => {
   if (S.p.items.length < 2) return app.toast("한 장은 남겨 두어야 해요");
@@ -393,6 +526,44 @@ app.removePhoto = (i) => {
 };
 const scope = (p) => (S.focus >= 0 ? [p.items[S.focus]] : p.items);
 
+/* ---- colours ---- */
+function setTint(v) {
+  app.edit(
+    (p) => {
+      if (S.focus >= 0) {
+        if (v) p.items[S.focus].tint = v;
+        else delete p.items[S.focus].tint;
+      } else {
+        // A colour for all cards replaces the ones chosen card by card.
+        for (const i of p.items) delete i.tint;
+        if (v) p.tint = v;
+        else delete p.tint;
+      }
+    },
+    { key: "tint" + S.focus },
+  );
+}
+let toneTimer = 0;
+function showTones() {
+  S.tones = true;
+  clearTimeout(toneTimer);
+  toneTimer = setTimeout(() => {
+    if (!S.tones) return;
+    S.tones = false;
+    if (S.route === "edit") app.render();
+  }, 3600);
+  app.render();
+}
+/** A tap on the background moves on to the next colour. */
+app.nextColor = () => {
+  const list = Object.keys(BACKGROUNDS).slice(1),
+    at = list.indexOf(S.p.background),
+    next = list[(at + 1) % list.length];
+  app.edit((p) => (p.background = next), { key: "tone" });
+  if (S.sheet) app.render();
+  else showTones();
+};
+
 /* ---- stickers ---- */
 function addSticker(extra) {
   if (stage.stickers().length >= 32)
@@ -409,6 +580,7 @@ function addSticker(extra) {
       color: "#342e29",
       ...extra,
     };
+  if (s.kind === "text") delete s.art;
   app.edit((p) => stage.stickers(p).push(s), { quiet: true });
   S.sel = s.id;
   S.sheet = "";
@@ -458,6 +630,21 @@ async function importSticker(blob) {
   addSticker({ assetId: a.id, size: 0.3 });
   prepare(S.p);
 }
+function addWords() {
+  const card = S.focus >= 0;
+  addSticker({
+    kind: "text",
+    text: "Bonjour",
+    font: S.lastFont || "italic",
+    style: "outline",
+    color: "#d8442f",
+    size: card ? 0.13 : 0.1,
+    x: 0.5,
+    y: card ? 0.2 : 0.3,
+    rotation: -0.05,
+  });
+  if (S.sel) app.open("words");
+}
 async function pasteSticker() {
   if (isNative()) return importSticker(await native.pasteSticker());
   let items;
@@ -478,9 +665,21 @@ async function byDate() {
   if (isNative()) {
     S.access = await native.photoAccess();
     if (S.access === "prompt") S.access = await native.requestPhotoAccess();
-    if (S.access === "denied") return app.go("denied");
   }
+  await pick.reload();
+  guide.begin("pick");
+}
+/** Opens the picker for a new piece or, with `adding`, for the open one. */
+async function choose(adding) {
+  S.adding = adding;
+  if (!adding) {
+    S.draft = fromTemplate(TEMPLATES[S.tpl].id);
+    S.p = S.dirty ? S.p : null;
+  }
+  // Reading the state never asks; the person may have changed it meanwhile.
+  if (isNative()) S.access = await native.photoAccess().catch(() => S.access);
   await pick.openBrowser();
+  if (S.pick?.days.length) setTimeout(() => S.pick && guide.begin("pick"), 700);
 }
 const progress = (n) => {
   if (!S.busy) return;
@@ -489,7 +688,8 @@ const progress = (n) => {
 };
 async function finishPicking() {
   const { picked, source } = S.pick;
-  if (source === "web") return use(picked.map((id) => S.assets.get(id)));
+  if (source === "web" || picked.every((id) => S.assets.has(id)))
+    return use(picked.map((id) => S.assets.get(id)));
   aborter = new AbortController();
   const { signal } = aborter;
   S.busy = { kind: "import", progress: 0 };
@@ -500,7 +700,12 @@ async function finishPicking() {
   for (const id of picked) {
     if (signal.aborted) break;
     try {
-      done.push({ ...(await native.loadPhoto(id)), importedNow: true });
+      done.push(
+        S.assets.get(id) || {
+          ...(await native.loadPhoto(id)),
+          importedNow: true,
+        },
+      );
     } catch (e) {
       failed++;
       reason = e.message;
@@ -533,7 +738,6 @@ $("#upload").addEventListener("change", async (e) => {
   aborter = new AbortController();
   const { signal } = aborter;
   S.busy = { kind: "import", progress: 0 };
-  S.sheet = "src";
   app.render();
   try {
     const { assets, errors } = await importPhotos(files, { signal, progress });
@@ -543,8 +747,11 @@ $("#upload").addEventListener("change", async (e) => {
     if (errors.length)
       await ask("일부 사진을 가져오지 못했어요", errors.join("\n"));
     for (const a of assets) a.importedNow = true;
-    if (assets.length) await use(assets);
-    else app.render();
+    if (assets.length && S.pick) {
+      for (const a of assets) S.assets.set(a.id, a);
+      await pick.welcome(assets);
+      setTimeout(() => S.pick && guide.begin("pick"), 1400);
+    } else app.render();
   } catch (err) {
     S.busy = null;
     app.render();
@@ -574,6 +781,7 @@ function dropOutput() {
   for (const f of S.out?.files || []) URL.revokeObjectURL(f.url);
   S.out = null;
 }
+let again = "";
 async function make(kind) {
   if (S.busy) return;
   const inside = S.sheet === "out";
@@ -586,9 +794,12 @@ async function make(kind) {
   S.busy = { kind, progress: 0 };
   S.out = { kind, files: [], all: true, scene: S.scene, error: "" };
   S.sel = null;
-  if (!inside) S.sheet = "";
+  S.focus = -1;
+  if (!inside) stage.reset();
+  S.sheet = "out";
   app.render();
-  if (inside) stage.loop();
+  stage.loop();
+  if (!inside) focusSheet();
   const p = clone(S.p),
     options = { quality: S.quality, signal, progress };
   try {
@@ -599,8 +810,8 @@ async function make(kind) {
           "이 브라우저는 영상 만들기를 지원하지 않아요. 사진으로 저장할 수 있어요.",
         );
       S.busy.note = type.startsWith("video/mp4")
-        ? "영상을 재생하면서 만들어요. 끝날 때까지 앱을 열어 두세요."
-        : "이 브라우저는 MP4를 만들지 못해 WebM으로 저장해요.";
+        ? "재생하면서 만들어요. 끝날 때까지 앱을 열어 두세요"
+        : "재생하면서 만들어요. 이 브라우저의 영상은 일부 앱에서 열리지 않을 수 있어요";
       app.render();
     }
     const blobs = video
@@ -620,6 +831,13 @@ async function make(kind) {
   } catch (e) {
     if (e.name === "AbortError") {
       S.busy = null;
+      aborter = null;
+      if (again && S.sheet === "out") {
+        const next = again;
+        again = "";
+        return make(next);
+      }
+      again = "";
       if (S.sheet !== "out" || !S.out) {
         dropOutput();
         app.render();
@@ -632,12 +850,8 @@ async function make(kind) {
     S.busy = null;
     aborter = null;
   }
-  S.focus = -1;
-  stage.reset();
-  S.sheet = "out";
   app.render();
   if (S.out.error) stage.loop();
-  focusSheet();
 }
 function download(blob, name) {
   const a = document.createElement("a"),
@@ -694,6 +908,7 @@ const actions = {
     S.introDone = true;
     app.render();
   },
+  story: (v) => stage.turnStory(Number(v)),
   replay: async () => {
     await app.go("intro");
     prepare(S.sample);
@@ -701,31 +916,30 @@ const actions = {
   },
   go: (v) => app.go(v),
   back: () => (S.focus >= 0 ? stage.closeCard() : app.go("home")),
+  use: () => choose(false),
+  tpl: (v) => home.deck.to(Number(v)),
+  "tour-next": () => guide.next(),
+  "tour-skip": () => guide.skip(),
+  "tour-replay": async () => {
+    await guide.replay();
+    await app.go("home");
+  },
   whole: () => stage.closeCard(),
   shut: () => app.shut(),
   sheet: (v) => (S.sheet === v ? app.shut() : app.open(v)),
+  open: (id, el) => {
+    opening = el?.querySelector("img");
+    return openWork(id).finally(() => (opening = null));
+  },
   cancel: () => aborter?.abort(),
-  new: () => {
-    S.adding = false;
-    app.open("src");
+  "add-photos": () => choose(true),
+  "more-room": () => {
+    app.edit((p) => (p.max = 24));
+    app.toast("이제 24장까지 담을 수 있어요", true);
   },
-  "add-photos": () => {
-    S.adding = true;
-    app.open("src");
-  },
-  work: (v) => {
-    S.work = Number(v);
-    app.render();
-  },
-  open: openWork,
   menu: (v) => {
     S.menu = v;
     app.open("menu");
-  },
-  lib: (v) => {
-    const pages = Math.ceil(S.projects.length / libraryGrid().per);
-    S.libPage = clamp(S.libPage + Number(v), 0, pages - 1);
-    app.render();
   },
   rename: async (id) => {
     app.shut();
@@ -770,54 +984,31 @@ const actions = {
   /* choosing */
   "by-date": byDate,
   system: () => $("#upload").click(),
-  sample: () =>
-    start(
-      [...S.assets.values()].filter((a) => a.sample),
-      { sample: true, title: "예시 스택" },
-    ).then(() => {
-      S.p.items.forEach((item, i) => (item.caption = SAMPLE_NAMES[i]));
-      touch();
-      app.render();
-    }),
+  sample: () => {
+    pick.samples();
+    setTimeout(() => S.pick && guide.begin("pick"), 1800);
+  },
   "pick-back": async () => {
     const adding = S.adding;
-    S.pick = null;
-    pick.forget();
-    await app.go(adding ? "edit" : "home", { replace: true });
-    if (adding) app.open("photos");
     S.adding = false;
+    await app.go(adding ? "edit" : "home", { replace: true });
+    S.pick = S.draft = null;
+    pick.forget();
   },
   pick: (id) => pick.toggle(id),
+  drop: (id) => pick.toggle(id, false),
   view: (v) => {
-    Object.assign(S.pick, { view: v, page: 0, open: false });
-    app.render();
+    Object.assign(S.pick, { view: v, open: false, at: 0 });
+    pick.unfold(false);
+    const roll = root.querySelector(".roll");
+    if (roll) pick.showDay(S.pick.day, true);
   },
-  day: (v) => {
-    Object.assign(S.pick, { day: Number(v), page: 0, open: false });
-    app.render();
-  },
-  "day-all": () => pick.toggleDay(),
-  page: (v) => pick.turn(Number(v)),
-  flip: (v) => {
-    S.pick[S.pick.open ? "at" : "day"] = Number(v);
-    app.render();
-  },
-  unfold: () => {
-    Object.assign(S.pick, { open: true, at: 0 });
-    app.render();
-  },
-  fold: () => {
-    S.pick.open = false;
-    app.render();
-  },
+  "day-all": (v) => pick.toggleDay(Number(v)),
+  flip: (v) => pick.go(Number(v)),
+  unfold: () => pick.unfold(),
+  fold: () => pick.unfold(false),
   month: (v) => pick.toMonth(v),
   "month-step": (v) => pick.stepMonth(Number(v)),
-  "tray-pick": (v) => {
-    S.pick.tray = S.pick.tray === Number(v) ? -1 : Number(v);
-    app.render();
-  },
-  tray: (v) => pick.moveTray(Number(v)),
-  "tray-remove": () => pick.toggle(S.pick.picked[S.pick.tray], false),
   finish: finishPicking,
   manage: async () => {
     await native.managePhotoAccess();
@@ -825,9 +1016,11 @@ const actions = {
     await pick.reload();
   },
   "open-settings": () => native.openSettings(),
-  unpeek: () => {
-    S.peek = null;
-    app.render();
+  unpeek: () => pick.unpeek(),
+  "peek-pick": async () => {
+    const { id } = S.peek;
+    await pick.unpeek();
+    pick.toggle(id);
   },
   /* editing */
   undo: () => travel(S.undo, S.redo),
@@ -869,6 +1062,26 @@ const actions = {
     S.scene = 0;
     app.edit((p) => (p.motion = v));
   },
+  tilt: (v) => app.edit((p) => (p.tilt = [0.25, 1, 2][v])),
+  pattern: (v) => app.edit((p) => (p.pattern = v)),
+  tone: (v) => {
+    app.edit((p) => (p.background = v), { key: "tone" });
+    showTones();
+  },
+  tint: (v) => setTint(v),
+  words: () =>
+    stage.selected()?.kind === "text" ? app.open("words") : addWords(),
+  "words-font": (v) => {
+    S.lastFont = v;
+    stage.tune((s) => (s.font = v));
+    prepare(S.p);
+  },
+  "words-style": (v) => stage.tune((s) => (s.style = v)),
+  shelf: (v) => {
+    S.shelf = v;
+    app.render();
+    root.querySelector(".shelf")?.scrollTo(0, 0);
+  },
   shuffle: () => app.edit((p) => p.seed++),
   theme: (v) => app.edit((p) => (p.theme = v)),
   "new-look": () => {
@@ -886,16 +1099,20 @@ const actions = {
     ),
   "apply-all": () => {
     const from = S.p.items[S.focus],
-      field = S.sheet === "look" ? "filter" : "frame";
+      fields = S.sheet === "look" ? ["filter"] : ["frame", "tint"];
     app.edit((p) =>
       p.items.forEach((i) => {
-        if (from[field] === undefined) delete i[field];
-        else i[field] = from[field];
+        for (const field of fields)
+          if (from[field] === undefined) delete i[field];
+          else i[field] = from[field];
       }),
     );
     app.toast(`${S.p.items.length}장 모두에 적용했어요`, true);
   },
-  font: (v) => app.edit((p) => (p.items[Math.max(0, S.focus)].font = v)),
+  font: (v) => {
+    app.edit((p) => (p.items[Math.max(0, S.focus)].font = v));
+    prepare(S.p);
+  },
   "caption-all": () => {
     const from = S.p.items[S.focus],
       text = captionFor(S.p, from),
@@ -905,15 +1122,11 @@ const actions = {
     );
     app.toast(`${S.p.items.length}장에 같은 문구를 넣었어요`, true);
   },
-  "sticker-add": (v) => addSticker({ kind: v, color: ART[v].c }),
+  "sticker-add": (v) => addSticker({ kind: v, color: ART[v]?.c || "#342e29" }),
   "sticker-file": () => $("#sticker-upload").click(),
   "sticker-paste": pasteSticker,
-  "sticker-page": () => {
-    S.stickerPage++;
-    app.render();
-  },
   "sticker-remove": () => app.dropSticker(),
-  color: (v) => stage.tune((s) => (s.color = v)),
+  color: (v) => stage.tune((s) => (s.color = v), { key: "ink" + S.sel }),
   "no-decoration": () => app.edit((p) => (p.decoration = "none")),
   scale: (v) =>
     S.sel
@@ -934,9 +1147,14 @@ const actions = {
     app.edit((p) => (p.speed = Number(v)), { quiet: true });
     return make("video");
   },
-  quality: () => {
-    S.quality = S.quality === "1080" ? "720" : "1080";
-    return make(S.out.kind);
+  kind: async (v) => {
+    if (S.out?.kind === v) return;
+    if (S.busy) {
+      // Changing one's mind stops the first file and starts the other.
+      again = v;
+      return aborter?.abort();
+    }
+    return make(v);
   },
   scope: (v) => {
     S.out.all = v === "all";
@@ -979,11 +1197,11 @@ const actions = {
 async function act(e) {
   const b = e.target.closest("[data-a]");
   if (!b || b.disabled) return;
-  if (pick.swallow || deckMoved) return;
+  if (pick.swallow || home.moved || pulled) return;
   const [, name, value] = b.dataset.a.match(/^([^:]+):?([\s\S]*)$/);
-  if (S.busy && !["cancel", "shut"].includes(name)) return;
+  if (S.busy && !["cancel", "shut", "kind"].includes(name)) return;
   try {
-    await actions[name]?.(value);
+    await actions[name]?.(value, b);
   } catch (err) {
     S.busy = null;
     app.render();
@@ -991,6 +1209,15 @@ async function act(e) {
   }
 }
 root.addEventListener("click", act);
+// A new touch is never the leftover click of the last gesture.
+root.addEventListener(
+  "pointerdown",
+  () => {
+    pick.listen();
+    home.listen();
+  },
+  true,
+);
 $("#toast").addEventListener("click", act);
 
 /* ---- typing ---- */
@@ -1016,10 +1243,14 @@ root.addEventListener("input", (e) => {
       root
         .querySelector(`.head [data-a="${name}"]`)
         ?.toggleAttribute("disabled", !list.length);
-  } else if (t.dataset.i === "axis") {
-    S.pick.at = Number(t.value);
-    app.render();
-  }
+  } else if (t.dataset.i === "words") {
+    const text = t.value.slice(0, 60);
+    if (text.trim())
+      stage.tune((s) => (s.text = text), { key: "words" + S.sel, quiet: true });
+  } else if (t.dataset.i === "ink") actions.color(t.value);
+  else if (t.dataset.i === "tint") setTint(t.value);
+  else if (t.dataset.i === "ground")
+    app.edit((p) => (p.background = t.value), { key: "ground" });
 });
 root.addEventListener("change", (e) => {
   if (e.target.dataset.i === "month")
@@ -1035,7 +1266,8 @@ document.addEventListener("keydown", (e) => {
   if (dialog.open) return;
   const typing = e.target.matches?.("input");
   if (e.key === "Escape") {
-    if (S.peek) actions.unpeek();
+    if (S.tour) guide.skip();
+    else if (S.peek) actions.unpeek();
     else if (S.sheet) app.shut();
     else if (S.sel) {
       S.sel = null;
@@ -1047,7 +1279,7 @@ document.addEventListener("keydown", (e) => {
     typing &&
     e.key === "Enter" &&
     !e.isComposing &&
-    e.target.dataset.i === "caption"
+    ["caption", "words"].includes(e.target.dataset.i)
   )
     app.shut();
   else if (
@@ -1059,32 +1291,49 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     travel(...(e.shiftKey ? [S.redo, S.undo] : [S.undo, S.redo]));
   } else if (e.target.dataset?.g === "stage" && !S.busy) stage.key(e);
+  else if (e.target.dataset?.g === "scrub") pick.scrubKey(e);
+  else if (
+    ["ArrowLeft", "ArrowRight"].includes(e.key) &&
+    !typing &&
+    !S.sheet &&
+    !S.tour
+  ) {
+    const k = e.key === "ArrowLeft" ? -1 : 1;
+    if (S.route === "home") home.deck.to(S.tpl + k);
+    else if (S.route === "browse" && S.pick?.view === "flip" && pick.day())
+      pick.go(pick.deck.at + k);
+  }
 });
 
 /* ---- fingers ---- */
 let drag = null,
-  deckMoved = false;
+  pulled = false; // the click after a sheet was dragged
 root.addEventListener("pointerdown", (e) => {
   if (e.button) return;
-  const zone = e.target.closest("[data-g]")?.dataset.g;
+  const el = e.target.closest("[data-g]"),
+    zone = el?.dataset.g;
   if (zone === "stage") return stage.down(e, e.target);
+  if (!zone || (drag && drag.id !== e.pointerId)) return;
+  drag = { zone, el, id: e.pointerId, y: e.clientY, speed: new Speed() };
   if (zone === "pick") pick.down(e);
-  drag = zone && {
-    zone,
-    id: e.pointerId,
-    x: e.clientX,
-    y: e.clientY,
-    t: e.timeStamp,
-    el: e.target.closest(".sheet"),
-  };
+  if (zone === "tpl") home.down(e);
+  if (zone === "scrub") pick.scrub(e, el);
+  if (zone === "sheet") drag.sheet = el.closest(".sheet");
 });
 window.addEventListener("pointermove", (e) => {
-  if (e.target?.dataset?.g === "stage") stage.move(e, e.target);
+  if (e.target?.dataset?.g === "stage") stage.moveTo(e, e.target);
   if (!drag || drag.id !== e.pointerId) return;
   if (drag.zone === "pick") pick.move(e);
+  if (drag.zone === "tpl") home.move(e);
+  if (drag.zone === "scrub") pick.scrub(e, drag.el);
   if (drag.zone === "sheet") {
-    drag.el.style.transition = "none";
-    drag.el.style.transform = `translateY(${Math.max(0, e.clientY - drag.y)}px)`;
+    const y = e.clientY - drag.y;
+    drag.speed.add(e.clientX, e.clientY, e.timeStamp);
+    if (Math.abs(y) > 6) drag.on = true;
+    if (!drag.on) return;
+    drag.sheet.style.transition = "none";
+    // Pulling up gives a little, pulling down follows the finger.
+    drag.sheet.style.transform = `translateY(${y > 0 ? y : y * 0.12}px)`;
   }
 });
 const release = (e) => {
@@ -1092,23 +1341,28 @@ const release = (e) => {
   const d = drag;
   if (!d || d.id !== e.pointerId) return;
   drag = null;
-  if (d.zone === "pick") return pick.up(e);
-  if (d.zone === "sheet") {
-    const y = e.clientY - d.y;
-    d.el.style.transition = d.el.style.transform = "";
-    if (y > 70 || (y > 20 && y / (e.timeStamp - d.t) > 0.5)) app.shut();
-    return;
-  }
-  const dx = e.clientX - d.x;
-  if (Math.abs(dx) < 40 || e.type !== "pointerup") return;
-  deckMoved = true;
-  setTimeout(() => (deckMoved = false), 0);
-  const k = dx < 0 ? 1 : -1;
-  if (d.zone === "deck" && S.projects[S.work + k]) actions.work(S.work + k);
-  if (d.zone === "library") actions.lib(k);
+  if (d.zone === "pick") pick.up(e);
+  if (d.zone === "tpl") home.up(e);
+  if (d.zone !== "sheet" || !d.on) return;
+  pulled = true;
+  setTimeout(() => (pulled = false), 80);
+  const y = e.clientY - d.y,
+    v = d.speed.get()[1];
+  if (
+    e.type === "pointerup" &&
+    (y > d.sheet.offsetHeight * 0.32 || (y > 12 && v > 480))
+  )
+    return app.shut(v);
+  d.sheet.style.transition = "";
+  d.sheet.style.transform = "";
 };
 window.addEventListener("pointerup", release);
 window.addEventListener("pointercancel", release);
+root.addEventListener(
+  "scroll",
+  (e) => e.target.classList?.contains("roll") && pick.rolled(e.target),
+  { capture: true, passive: true },
+);
 root.addEventListener(
   "wheel",
   (e) => e.target.dataset.g === "stage" && !S.busy && stage.wheel(e),
@@ -1123,7 +1377,9 @@ root.addEventListener(
 const vv = window.visualViewport;
 function resize() {
   // Raise the caption sheet above an on-screen keyboard.
-  const typing = document.activeElement?.dataset?.i === "caption",
+  const typing = ["caption", "words"].includes(
+      document.activeElement?.dataset?.i,
+    ),
     kb =
       typing && vv
         ? Math.max(0, Math.round(innerHeight - vv.height * vv.scale))
@@ -1137,7 +1393,9 @@ addEventListener("resize", resize);
 vv?.addEventListener("resize", resize);
 root.addEventListener(
   "focusout",
-  (e) => e.target.dataset?.i === "caption" && setTimeout(resize, 50),
+  (e) =>
+    ["caption", "words"].includes(e.target.dataset?.i) &&
+    setTimeout(resize, 50),
 );
 addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1155,17 +1413,14 @@ document.addEventListener("visibilitychange", async () => {
     if (S.dirty) flushSave().catch(() => {});
   } else if (
     isNative() &&
-    ["denied", "browse", "settings"].includes(S.route) &&
+    ["browse", "settings"].includes(S.route) &&
     !S.busy
   ) {
     // Access may have been changed in iPhone settings meanwhile.
     const was = S.access;
     S.access = await native.photoAccess().catch(() => was);
     if (S.access === was) return;
-    if (S.route === "denied" && S.access !== "denied")
-      byDate().catch(showError);
-    else if (S.route === "browse" && S.access !== "denied")
-      pick.reload().catch(showError);
+    if (S.route === "browse") pick.reload().catch(showError);
     else app.render();
   }
 });
@@ -1197,8 +1452,15 @@ async function initialize() {
         : "home";
     history.replaceState({ route: S.route }, "", "#" + S.route);
     app.render();
-    if (S.route === "intro" || !S.projects.length) await prepare(S.sample);
-    if (S.route === "intro") stage.showIntro();
+    demos();
+    if (S.route === "home") {
+      home.opened();
+      setTimeout(() => S.route === "home" && guide.begin("home"), 900);
+    }
+    if (S.route === "intro") {
+      await prepare(S.sample);
+      stage.showIntro();
+    }
     if (
       "serviceWorker" in navigator &&
       !isNative() &&

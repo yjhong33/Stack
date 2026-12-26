@@ -1,7 +1,8 @@
 # Stack
 
-사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 승인한 차콜 UI에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
+사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 밝은 유럽풍 화면에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
 
+- [1.2 디자인과 사용 흐름](docs/DESIGN_V3.md)
 - [리디자인 1.1 설계](docs/REDESIGN_V2.md)
 - [1.0 구현 범위와 구조](docs/APP_V1.md)
 - [검증 기록](docs/VERIFICATION.md)
@@ -9,7 +10,7 @@
 
 ## Mac에서 Xcode로 열기
 
-리디자인한 앱(1.1)은 [`claude/stack-redesign-v2` 브랜치](https://github.com/yjhong33/Stack/tree/claude/stack-redesign-v2)에 있습니다. 리디자인 전 앱은 `feat/stack-app-v1`에 그대로 있습니다. 브랜치 페이지에서 **Code → Download ZIP**으로 받거나, 아래 명령으로 해당 브랜치를 복제합니다. Private 저장소이므로 GitHub 로그인과 접근 권한이 필요합니다.
+리디자인한 앱(1.2)은 [`claude/stack-redesign-v2` 브랜치](https://github.com/yjhong33/Stack/tree/claude/stack-redesign-v2)에 있습니다. 리디자인 전 앱은 `feat/stack-app-v1`에 그대로 있습니다. 브랜치 페이지에서 **Code → Download ZIP**으로 받거나, 아래 명령으로 해당 브랜치를 복제합니다. Private 저장소이므로 GitHub 로그인과 접근 권한이 필요합니다.
 
 ```sh
 git clone --branch claude/stack-redesign-v2 https://github.com/yjhong33/Stack.git
@@ -53,6 +54,14 @@ npm run package
 
 소스 저장소는 `yjhong33/Stack`이며 `feat/stack-app-v1`에서 앱 작업을 관리합니다. 공개 웹 배포와 실제 iPhone 빌드·서명은 별도 단계입니다. GitHub Actions에는 단위 검사와 빌드 워크플로가 있으며, 실행 여부와 결과는 해당 PR의 Checks에서 확인합니다.
 
+## 소개 영상 파일 만들기
+
+```sh
+node scripts/intro-video.mjs stack-intro.mp4
+```
+
+앱을 처음 열 때 나오는 소개 영상을 같은 코드로 1080×1920 MP4로 저장합니다. Playwright와 ffmpeg가 필요합니다. 소리는 없습니다.
+
 ## 검증
 
 ```sh
@@ -73,6 +82,6 @@ Mac/Xcode가 필요합니다. 웹/PWA의 Chromium 검증과 iPhone 실기 검증
 
 ## 기술과 자산
 
-HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, 상태·동작은 `src/app.js`, 화면은 `src/screens.js`, 캔버스와 손동작은 `src/stage.js`, 사진 고르기는 `src/picker.js`입니다.
+HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, 상태·동작은 `src/app.js`, 화면은 `src/screens.js`, 캔버스와 손동작은 `src/stage.js`, 템플릿 고르기는 `src/home.js`, 사진 고르기는 `src/picker.js`, 스프링 움직임은 `src/motion.js`, 소개 영상은 `src/story.js`입니다.
 
-UI UX Pro Max의 다크 톤·터치·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진은 생성 이미지이며, 한글·영문 손글씨는 SIL OFL의 Nanum Pen Script를 사용합니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 참고 앱 Lookback의 파일·브랜드·사용자 데이터를 복사하지 않았습니다.
+UI UX Pro Max의 터치·움직임·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진은 생성 이미지이며, 글꼴 13종은 모두 SIL OFL이며 `src/fonts.js`에 목록이 있습니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 글꼴 파일과 귀여운 스티커 그림(`src/decorArt.js`)은 소유자의 허락을 받아 Lookback에서 가져왔고, 그 밖의 코드·브랜드·사용자 데이터는 가져오지 않았습니다.

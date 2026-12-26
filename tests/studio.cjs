@@ -4,7 +4,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   const t = await open({ hasTouch: true, reducedMotion: "reduce" }),
     { page, tap } = t;
   await t.begin();
-  await t.add(
+  await t.bring(
     await photos(page, [
       ...Array.from({ length: 6 }, (_, i) => `2026:12:24 1${i}:00:00`),
       "2026:12:20 09:00:00",
@@ -12,24 +12,8 @@ const { open, photos, assert } = require("./helpers.cjs");
       null,
     ]),
   );
-  await t.saved((p) => p.items.length === 9, "imported");
-  await tap("back");
 
   /* ---- by date ---- */
-  await tap("new");
-  await tap("by-date");
-  assert.match(await page.locator(".day h2").innerText(), /12월 24일/);
-  const cell = page.locator(".cell");
-  assert.equal(await cell.count(), 6);
-  await cell.nth(2).click();
-  await cell.nth(0).click();
-  assert.equal(await page.locator(".cell .n").count(), 2);
-  assert.equal(
-    await cell.nth(2).locator(".n").innerText(),
-    "1",
-    "badge shows the order",
-  );
-  // Sweeping down picks a run of photos.
   const cdp = await t.context.newCDPSession(page),
     touch = (type, ...pts) =>
       cdp.send("Input.dispatchTouchEvent", {
@@ -39,50 +23,115 @@ const { open, photos, assert } = require("./helpers.cjs");
     mid = async (l) => {
       const b = await l.boundingBox();
       return [b.x + b.width / 2, b.y + b.height / 2];
-    };
-  const path = [];
-  for (const n of [1, 4, 5]) path.push(await mid(cell.nth(n)));
-  await touch("touchStart", path[0]);
-  for (let k = 1; k < path.length; k++)
-    for (let i = 1; i <= 6; i++)
-      await touch(
-        "touchMove",
-        path[k].map((v, c) => path[k - 1][c] + ((v - path[k - 1][c]) * i) / 6),
-      );
-  await touch("touchEnd");
+    },
+    swipe = async ([x, y], dx, dy) => {
+      await touch("touchStart", [x, y]);
+      for (let i = 1; i <= 6; i++) {
+        await touch("touchMove", [x + (dx * i) / 6, y + (dy * i) / 6]);
+        await page.waitForTimeout(16);
+      }
+      await touch("touchEnd");
+      await page.waitForTimeout(80);
+    },
+    day = () => page.locator(".day h2").first().innerText(),
+    count = async () => Number(await page.locator(".count b").innerText()),
+    front = page.locator(".arc[data-p]");
+  assert.match(await day(), /12월 24일/);
+  await swipe(await mid(front), 110, 0);
+  assert.match(await day(), /12월 20일/, "a swipe turns the day");
+  await swipe(await mid(front), -110, 0);
+  assert.match(await day(), /12월 24일/);
+  await swipe(await mid(front), 0, -120); // opens the day
+  await tap("fold");
+  await tap("unfold");
+  await swipe(await mid(front), 0, -140); // throws the photo in
+  assert.equal(await count(), 1, "up puts the photo in the template");
+  await swipe(await mid(front), 0, -140);
+  assert.equal(await count(), 2, "the next photo is already at hand");
+  await swipe(await mid(front), 0, 120);
+  assert.equal(await page.locator('[data-a="unfold"]').count(), 1);
+  // Tapping a place in the template takes that photo out again.
+  await page.locator(".spot-btn").first().click();
+  assert.equal(await count(), 1);
+  await page.locator(".spot-btn").first().click();
+  assert.equal(await count(), 0);
+
+  await tap("view:grid");
+  const cell = page.locator(".cell"),
+    of24 = (n) => page.locator('[data-day="1"] .cell').nth(n);
+  await page.locator('[data-day="1"]').scrollIntoViewIfNeeded();
+  await of24(0).click();
+  assert.equal(await page.locator(".cell .n").count(), 1);
+  // Rubbing sideways picks a run of photos.
+  const a = await mid(of24(1)),
+    b = await mid(of24(3));
+  await swipe(a, b[0] - a[0], 0);
   await t.until(
-    async () => (await page.locator(".cell .n").count()) === 5,
+    async () => (await page.locator(".cell .n").count()) === 4,
     "sweep selection",
   );
   // Holding a photo shows it large without choosing it.
-  await touch("touchStart", await mid(cell.nth(3)));
+  await touch("touchStart", await mid(of24(3)));
   await page.waitForSelector(".peek img");
   await touch("touchEnd");
   await tap("unpeek");
-  assert.equal(await page.locator(".cell .n").count(), 5);
-  // Change the order without dragging.
-  await tap("tray-pick:1");
-  await tap("tray:-1");
-  assert.equal(await cell.nth(0).locator(".n").innerText(), "1");
-  await tap("tray-pick:0");
+  assert.equal(await page.locator(".cell .n").count(), 4);
   // Another month keeps the choice; undated photos are apart and not guessed.
   await tap("month-step:-1");
-  assert.match(await page.locator(".day h2").innerText(), /11월 2일/);
-  await page.locator(".bars button").last().click();
-  assert.match(await page.locator(".day h2").innerText(), /날짜 없음/);
+  assert.match(await day(), /11월 2일/);
+  assert.match(await page.locator(".day h2").last().innerText(), /날짜 없음/);
+  await cell.first().click();
+  assert.equal(await count(), 5);
   await tap("view:flip");
-  await tap("view:grid");
-  assert.match(await page.locator('[data-a="finish"]').innerText(), /5장/);
   await tap("finish");
   await t.ready();
   let p = await t.saved((p) => p.items.length === 5, "picked project");
 
-  /* ---- one card ---- */
+  /* ---- the page itself ---- */
   const canvas = page.locator('canvas[data-t="stage"]'),
     box = await canvas.boundingBox();
+  const ground = p.background;
+  await page.touchscreen.tap(
+    box.x + box.width * 0.08,
+    box.y + box.height * 0.6,
+  );
+  await t.saved(
+    (p) => p.items.length === 5 && p.background !== ground,
+    "a tap on the background changes its colour",
+  );
+  await page.waitForSelector(".tones");
+  // Lifting a photo to the bottom takes it out; undo brings it back.
+  const lift = [box.x + box.width * 0.28, box.y + box.height * 0.28];
+  await touch("touchStart", lift);
+  await page.waitForSelector(".bin");
+  const bin = await mid(page.locator(".bin"));
+  for (let i = 1; i <= 6; i++) {
+    await touch(
+      "touchMove",
+      lift.map((v, c) => v + ((bin[c] - v) * i) / 6),
+    );
+    await page.waitForTimeout(16);
+  }
+  await touch("touchEnd");
+  await t.saved((p) => p.items.length === 4, "dropped into the bin");
+  await tap("undo");
+  await t.saved((p) => p.items.length === 5, "undo returns the photo");
+  // Card colour, for the whole piece.
+  await tap("sheet:frame");
+  await page.locator('.sheet [data-a^="tint:"]').nth(3).click();
+  await t.saved((p) => p.tint, "card colour");
+  // The bar on top of a sheet pulls it down.
+  const [gx, gy] = await mid(page.locator(".grip"));
+  await swipe([gx, gy], 0, 170);
+  await t.until(
+    async () => !(await page.locator("#app .sheet").count()),
+    "pulled down to close",
+  );
+
+  /* ---- one card ---- */
   await page.touchscreen.tap(
     box.x + box.width * 0.28,
-    box.y + box.height * 0.2,
+    box.y + box.height * 0.28,
   );
   await page.waitForSelector('[data-a="whole"]');
   const cx = box.x + box.width / 2,
@@ -130,10 +179,11 @@ const { open, photos, assert } = require("./helpers.cjs");
       p.items.filter((i) => i.filter === "mono").length === 1,
     "undo from the message",
   );
-  if (await page.locator(".sheet").count()) await tap("shut");
+  if (await page.locator("#app .sheet").count()) await tap("shut");
 
   /* ---- stickers ---- */
   await tap("sheet:sticker");
+  await tap("shelf:basic");
   await tap("sticker-add:cherry");
   await tap("sheet:adjust");
   for (const x of ["scale:1.12", "scale:1.12"])
@@ -180,12 +230,25 @@ const { open, photos, assert } = require("./helpers.cjs");
   }, png.toString("base64"));
   await t.saved((p) => p.items[k]?.stickers?.length === 3, "pasted sticker");
   await tap("sheet:adjust");
-  await tap("sticker-remove");
+  await page.locator('.sheet [data-a="sticker-remove"]').click();
   await t.saved((p) => p.items[k]?.stickers?.length === 2, "sticker removed");
 
   /* ---- a single picture fits its screen, upright and sideways ---- */
   await tap("whole");
-  await tap("make:image");
+  // Words are stickers too: written, restyled and coloured.
+  await tap("words");
+  await page.locator('.sheet [data-i="words"]').fill("Ciao");
+  await page.locator('[data-a^="words-font:"]').nth(3).click();
+  await page.locator('[data-a^="words-style:"]').nth(2).click();
+  await tap("shut");
+  await t.saved(
+    (p) =>
+      p.items.length === 5 &&
+      p.stickers.some((s) => s.kind === "text" && s.text === "Ciao"),
+    "words",
+  );
+  await tap("make:video");
+  await tap("kind:image");
   await page.waitForSelector(".shots img");
   for (const [width, height] of [
     [390, 844],
@@ -199,7 +262,12 @@ const { open, photos, assert } = require("./helpers.cjs");
       page.locator(".shots img").boundingBox(),
       page.locator(".out-row").boundingBox(),
     ]);
-    assert.ok(image.y + image.height <= row.y + 1 && image.width > 60, width);
+    assert.ok(
+      (image.y + image.height <= row.y + 1 || image.x + image.width <= row.x) &&
+        image.y + image.height <= height &&
+        image.width > 60,
+      width + JSON.stringify([image, row]),
+    );
   }
   await tap("shut");
 
@@ -214,7 +282,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   );
   await page.goBack();
   assert.equal(
-    await page.locator(".sheet").count(),
+    await page.locator("#app .sheet").count(),
     0,
     "back closes the sheet first",
   );
@@ -226,7 +294,7 @@ const { open, photos, assert } = require("./helpers.cjs");
     "focus moves into the sheet",
   );
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator(".sheet").count(), 0);
+  assert.equal(await page.locator("#app .sheet").count(), 0);
   assert.equal(
     await page.evaluate(() => document.activeElement.dataset.a),
     "sheet:theme",

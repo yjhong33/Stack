@@ -1,8 +1,13 @@
+import { FONTS } from "./fonts.js";
+import { known, TEXT_STYLES } from "./stickers.js";
 export const MODES = {
   scatter: "흩어 놓기",
   stack: "쌓기",
   grid: "네 컷",
   strip: "포토부스",
+  cover: "표지",
+  cascade: "흐르듯",
+  wall: "빼곡하게",
 };
 export const RATIOS = {
   "9:16": [1080, 1920],
@@ -70,16 +75,112 @@ Object.assign(THEMES, {
   },
 });
 export const BACKGROUNDS = {
-  "": "테마 기본",
-  "#f5f1e8": "종이",
-  "#541c2b": "체리",
-  "#414735": "올리브",
-  "#263e53": "밤하늘",
-  "#222323": "차콜",
-  "#e9cfc8": "로즈",
+  "": "기본",
+  "#fbf6ea": "크림",
+  "#f4d984": "버터",
+  "#f0b8a8": "살구",
+  "#d8543a": "토마토",
+  "#5b1a28": "버건디",
+  "#f1c3cc": "로제",
+  "#bcd0a0": "피스타치오",
+  "#6c7a4a": "올리브",
+  "#a9cbe4": "하늘",
+  "#2f55a8": "코발트",
+  "#1f2c44": "미드나잇",
+  "#b98a62": "카라멜",
+  "#3a2a22": "에스프레소",
+  "#17171a": "블랙",
+  "#ffffff": "화이트",
+};
+/** Card and frame colours. */
+export const TINTS = {
+  "#fffdf8": "화이트",
+  "#f6ecd6": "크림",
+  "#f6dc8c": "버터",
+  "#f3b9c0": "로제",
+  "#f0a184": "살구",
+  "#d8543a": "토마토",
+  "#c3d6a8": "피스타치오",
+  "#a9c9e6": "하늘",
+  "#2f55a8": "코발트",
+  "#5b1a28": "버건디",
+  "#c9a57c": "크라프트",
+  "#17171a": "블랙",
+};
+export const PATTERNS = {
+  plain: "무지",
+  stripe: "줄무늬",
+  check: "체크",
+  tile: "타일",
+  dot: "물방울",
+  grid: "모눈",
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+/** 0 dark to 1 light, as the eye sees it. */
+export const light = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (
+    (((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) /
+    255
+  );
 };
 // Look 2 card styles. Theme ids stay the same as schema 1 so older backups keep working.
 export const STYLES = {
+  riviera: {
+    name: "Riviera",
+    family: "slim",
+    pattern: "stripe",
+    bg: "#f2c14e",
+    card: "#fffdf8",
+    ink: "#2f55a8",
+    look: "orig",
+  },
+  journal: {
+    name: "Journal",
+    family: "bare",
+    pattern: "plain",
+    bg: "#f7f3ea",
+    card: "#f7f3ea",
+    ink: "#211d1a",
+    look: "warm",
+  },
+  cafe: {
+    name: "Café",
+    family: "slim",
+    pattern: "check",
+    bg: "#d8442f",
+    card: "#fff8ea",
+    ink: "#8f1d2b",
+    look: "orig",
+  },
+  lisboa: {
+    name: "Lisboa",
+    family: "stamp",
+    pattern: "tile",
+    bg: "#2f5fb0",
+    card: "#fffaf0",
+    ink: "#2f55a8",
+    look: "orig",
+  },
+  gelato: {
+    name: "Gelato",
+    family: "slim",
+    pattern: "plain",
+    bg: "#f7d9d3",
+    card: "#fff6ea",
+    cards: ["#f3a6b4", "#fff3da", "#bcd49a", "#f6c98a", "#a9cbe4", "#e9836d"],
+    ink: "#5a2f2f",
+    look: "orig",
+  },
+  postcard: {
+    name: "Postcard",
+    family: "postcard",
+    pattern: "plain",
+    bg: "#a9c4c9",
+    card: "#fdf7ea",
+    ink: "#27454f",
+    look: "warm",
+  },
   classic: {
     name: "Paper",
     family: "paper",
@@ -87,7 +188,6 @@ export const STYLES = {
     card: "#f8f4ea",
     ink: "#39322b",
     look: "warm",
-    note: "즉석사진 여백과 종이 결, 따뜻한 색",
   },
   noir: {
     name: "Film",
@@ -96,7 +196,6 @@ export const STYLES = {
     card: "#111112",
     ink: "#f6e6b4",
     look: "mono",
-    note: "필름 구멍과 컷 번호, 흑백",
   },
   travel: {
     name: "Travel",
@@ -105,7 +204,6 @@ export const STYLES = {
     card: "#f6efdf",
     ink: "#24425c",
     look: "fade",
-    note: "항공우편 테두리와 테이프, 바랜 색",
   },
   cherry: {
     name: "Cherry",
@@ -114,7 +212,6 @@ export const STYLES = {
     card: "#fbf4e8",
     ink: "#8a1f37",
     look: "orig",
-    note: "물결 테두리와 부스 커튼, 원본 색",
   },
   soft: {
     name: "Soft",
@@ -123,7 +220,6 @@ export const STYLES = {
     card: "#fffaf4",
     ink: "#5a4550",
     look: "fade",
-    note: "연한 분홍 바탕과 바랜 색",
   },
   archive: {
     name: "Archive",
@@ -132,7 +228,6 @@ export const STYLES = {
     card: "#ddc9a3",
     ink: "#493b2d",
     look: "warm",
-    note: "크라프트지와 종이 테이프, 따뜻한 색",
   },
   blue: {
     name: "Blue",
@@ -141,7 +236,6 @@ export const STYLES = {
     card: "#dfe9f0",
     ink: "#294b69",
     look: "orig",
-    note: "푸른 밤 바탕과 흰 여백, 원본 색",
   },
   birthday: {
     name: "Birthday",
@@ -150,7 +244,6 @@ export const STYLES = {
     card: "#fffaf0",
     ink: "#813e47",
     look: "orig",
-    note: "물결 테두리와 색종이, 원본 색",
   },
 };
 export const LOOKS = {
@@ -165,20 +258,6 @@ export const LOOKS = {
   },
   mono: { name: "흑백", filter: "grayscale(1) contrast(1.12)" },
 };
-const STICKER_KINDS = [
-  "star",
-  "heart",
-  "sparkle",
-  "flower",
-  "tape",
-  "moon",
-  "smile",
-  "bow",
-  "cherry",
-  "cloud",
-  "bolt",
-  "leaf",
-];
 export const isLook2 = (p) => p.look === 2;
 /** The filter name used when a photo has no filter of its own. */
 export const defaultLook = (p) =>
@@ -219,12 +298,18 @@ export function validateStickers(stickers) {
       s.x > 1 ||
       s.y < 0 ||
       s.y > 1 ||
-      s.size < 0.04 ||
+      s.size < 0.02 ||
       s.size > 0.65 ||
       Math.abs(s.rotation) > Math.PI * 8 ||
       (s.assetId && typeof s.assetId !== "string") ||
-      !/^#[0-9a-f]{6}$/i.test(s.color || "#342e29") ||
-      (!s.assetId && !STICKER_KINDS.includes(s.kind))
+      !HEX.test(s.color || "#342e29") ||
+      (s.kind === "text"
+        ? typeof s.text !== "string" ||
+          !s.text.trim() ||
+          s.text.length > 80 ||
+          !Object.hasOwn(FONTS, s.font) ||
+          !Object.hasOwn(TEXT_STYLES, s.style)
+        : !s.assetId && !known(s.kind))
     )
       throw Error("스티커 정보가 올바르지 않아요.");
   }
@@ -246,6 +331,7 @@ export function createProject(assets = [], extra = {}) {
     background: "",
     stickers: [],
     seed: 0,
+    tilt: 1,
     font: "hand",
     caption: "",
     items: assets.map((a) => ({
@@ -265,6 +351,9 @@ export function perScene(p) {
   if (p.motion === "grid") return 4;
   if (p.motion === "strip") return isLook2(p) ? 8 : 4;
   if (p.motion === "scatter") return 6;
+  if (p.motion === "cover") return 3;
+  if (p.motion === "cascade") return 5;
+  if (p.motion === "wall") return 12;
   return Math.max(1, p.items.length);
 }
 export const sceneOf = (p, index) => Math.floor(index / perScene(p));
@@ -366,7 +455,15 @@ const rnd = (n) => {
 /** Look 2 arrangement. Deterministic, so preview and saved files match. */
 export function layout2(p, W, H, n, i) {
   const seed = (p.seed || 0) * 53,
-    wide = W / H > 0.7;
+    wide = W / H > 0.7,
+    lean = p.tilt ?? null;
+  // Newer pieces choose how far cards lean; the least lean is still visible.
+  const slant = (k, old) => {
+    if (lean === null) return old;
+    const v = rnd(k + seed),
+      side = i % 2 ? 1 : -1;
+    return lean * side * (0.028 + 0.05 * Math.abs(v));
+  };
   if (p.motion === "strip") {
     const cols = n > 1 ? 2 : 1,
       rows = Math.ceil(n / cols),
@@ -404,7 +501,39 @@ export function layout2(p, W, H, n, i) {
     w = Math.min(W * 0.74, H * 0.6);
     x = W / 2 + rnd(i + 3 + seed) * W * 0.045;
     y = H / 2 + rnd(i + 40 + seed) * H * 0.03;
-    angle = i === n - 1 ? -0.035 : rnd(i + 9 + seed) * 0.17;
+    angle =
+      i === n - 1
+        ? -0.035 * (lean ?? 1)
+        : rnd(i + 9 + seed) * 0.17 * (lean ?? 1);
+  } else if (p.motion === "cover") {
+    // One large picture, then smaller ones laid over its corners.
+    if (i === 0) {
+      w = Math.min(W * (n > 1 ? 0.8 : 0.86), H * 0.66);
+      x = W * (n > 1 ? 0.47 : 0.5);
+      y = H * (n > 1 ? 0.46 : 0.5);
+      angle = slant(3, 0) * 0.4;
+    } else {
+      w = Math.min(W * 0.4, H * 0.3);
+      x = W * (i === 1 ? 0.76 : 0.25);
+      y = H * (i === 1 ? 0.8 : 0.84);
+      angle = slant(i + 7, 0) * 1.2;
+    }
+  } else if (p.motion === "cascade") {
+    const k = cardShape(p, { frame: true }).h,
+      t = n === 1 ? 0.5 : i / (n - 1);
+    w = Math.min(W * (n === 1 ? 0.8 : k < 1 ? 0.62 : 0.5), (H * 0.42) / k);
+    x = W / 2 + (n === 1 ? 0 : (i % 2 ? 1 : -1) * (W - w) * 0.4);
+    y = H / 2 + (t - 0.5) * (H - w * k) * 0.92;
+    angle = slant(i + 13, 0) * 1.25;
+  } else if (p.motion === "wall") {
+    const cols = Math.min(n, wide ? 4 : 3),
+      rows = Math.ceil(n / cols),
+      row = Math.floor(i / cols),
+      last = Math.min(cols, n - row * cols);
+    w = Math.min((W * 0.93) / cols, (H * 0.94) / rows / 1.2, W * 0.7, H * 0.6);
+    x = W / 2 + ((i % cols) - (last - 1) / 2) * w * 0.99;
+    y = H / 2 + (row - (rows - 1) / 2) * w * 1.19;
+    angle = slant(i + 17, 0) * 0.7;
   } else if (p.motion === "grid") {
     if (n <= 2 && !wide) {
       w = Math.min(W * 0.62, H * 0.37);
@@ -418,16 +547,17 @@ export function layout2(p, W, H, n, i) {
           : W / 2 + (i % 2 ? 1 : -1) * w * 0.525;
       y = n <= 2 ? H / 2 : H / 2 + (i < 2 ? -1 : 1) * w * 0.655;
     }
+    angle = slant(i + 23, 0) * 0.8;
   } else if (n === 1) {
     w = Math.min(W * 0.74, H * 0.6);
     x = W / 2;
     y = H / 2;
-    angle = -0.035;
+    angle = -0.035 * (lean ?? 1);
   } else if (n === 2) {
     w = Math.min(W * 0.56, H * 0.4);
     x = W * (i ? 0.64 : 0.36);
     y = H * (i ? 0.68 : 0.32);
-    angle = i ? 0.05 : -0.06;
+    angle = (i ? 0.05 : -0.06) * (lean ?? 1);
   } else {
     const cols = wide ? 3 : 2,
       rows = Math.ceil(n / cols),
@@ -442,7 +572,7 @@ export function layout2(p, W, H, n, i) {
       (row - (rows - 1) / 2) * w * 1.2 +
       rnd(i + 21 + seed) * w * 0.05 +
       (col ? w * 0.035 : -w * 0.035);
-    angle = rnd(i + 5 + seed) * 0.1;
+    angle = slant(i + 5, rnd(i + 5 + seed) * 0.1);
   }
   const h = w * 1.24,
     s = Math.abs(Math.sin(angle)),
@@ -457,23 +587,61 @@ export function layout2(p, W, H, n, i) {
     angle,
   };
 }
-export const place = (p, W, H, n, i) =>
-  isLook2(p) ? layout2(p, W, H, n, i) : layout(p, W, H, n, i);
-export function cropRect(sw, sh, size, crop = { zoom: 1, x: 0, y: 0 }) {
+/** Where photo i of n goes. `head` keeps the top of the page for a title. */
+export function place(p, W, H, n, i) {
+  if (!isLook2(p)) return layout(p, W, H, n, i);
+  const top = H * (p.head || 0),
+    g = layout2(p, W, H - top, n, i);
+  g.y += top;
+  if (g.strip) g.strip.cy += top;
+  return g;
+}
+/** Card proportions: height and photo box [x, y, w, h], by card width. */
+export function cardShape(p, item, strip = false) {
+  if (!isLook2(p))
+    return item.frame
+      ? { h: 1.24, box: [0.052, 0.052, 0.896, 0.896], text: 1.138 }
+      : { h: 1, box: [0, 0, 1, 1], text: 0 };
+  if (strip) return { h: 1.1, box: [0.07, 0.07, 0.86, 0.86], text: 1.02 };
+  const { family } = STYLES[p.theme];
+  if (family === "bare") return { h: 1.24, box: [0, 0, 1, 1.24], text: 0 };
+  if (!item.frame)
+    return family === "postcard"
+      ? { h: 0.72, box: [0, 0, 1, 0.72], text: 0 }
+      : { h: 1.24, box: [0, 0.12, 1, 1], text: 0 };
+  return {
+    paper: { h: 1.24, box: [0.055, 0.055, 0.89, 0.89], text: 1.09 },
+    tape: { h: 1.24, box: [0.055, 0.055, 0.89, 0.89], text: 1.09 },
+    film: { h: 1.24, box: [0.07, 0.125, 0.86, 0.86], text: 1.068 },
+    travel: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
+    cherry: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
+    party: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
+    slim: { h: 1.24, box: [0.05, 0.05, 0.9, 1.0], text: 1.142 },
+    stamp: { h: 1.2, box: [0.11, 0.11, 0.78, 0.86], text: 1.03 },
+    postcard: { h: 0.76, box: [0.045, 0.045, 0.91, 0.56], text: 0.68 },
+  }[family];
+}
+export function cropRect(
+  sw,
+  sh,
+  size,
+  crop = { zoom: 1, x: 0, y: 0 },
+  tall = size,
+) {
   const zoom = clamp(Number(crop.zoom) || 1, 1, 5),
-    scale = Math.max(size / sw, size / sh) * zoom,
+    scale = Math.max(size / sw, tall / sh) * zoom,
     w = sw * scale,
     h = sh * scale,
     mx = (w - size) / 2,
-    my = (h - size) / 2;
+    my = (h - tall) / 2;
   const dx = clamp((Number(crop.x) || 0) * size, -mx, mx),
-    dy = clamp((Number(crop.y) || 0) * size, -my, my);
+    dy = clamp((Number(crop.y) || 0) * tall, -my, my);
   return {
     x: (size - w) / 2 + dx,
-    y: (size - h) / 2 + dy,
+    y: (tall - h) / 2 + dy,
     w,
     h,
-    crop: { zoom, x: dx / size, y: dy / size },
+    crop: { zoom, x: dx / size, y: dy / tall },
   };
 }
 export function localDate(date) {
@@ -488,7 +656,7 @@ export function safeProject(p) {
     !p.items.length ||
     p.items.length > 24 ||
     !MODES[p.motion] ||
-    !THEMES[p.theme] ||
+    !Object.hasOwn(p.look === 2 ? STYLES : THEMES, p.theme) ||
     !RATIOS[p.ratio]
   )
     throw Error("지원하지 않는 작업 형식이에요.");
@@ -499,15 +667,27 @@ export function safeProject(p) {
     p.title.length > 100 ||
     typeof p.caption !== "string" ||
     p.caption.length > 80 ||
-    !["hand", "clean"].includes(p.font) ||
+    !Object.hasOwn(FONTS, p.font) ||
     !Number.isFinite(p.seed) ||
     !Number.isFinite(p.filter) ||
     p.filter < 0 ||
     p.filter > 1
   )
     throw Error("작업 설정이 올바르지 않아요.");
-  if (p.background !== undefined && !Object.hasOwn(BACKGROUNDS, p.background))
+  if (
+    (p.background && !HEX.test(p.background)) ||
+    (p.pattern && !Object.hasOwn(PATTERNS, p.pattern))
+  )
     throw Error("배경 정보가 올바르지 않아요.");
+  const within = (v, a, b) =>
+    v === undefined || (Number.isFinite(v) && v >= a && v <= b);
+  if (
+    (p.tint && !HEX.test(p.tint)) ||
+    !within(p.tilt, 0, 2) ||
+    !within(p.head, 0, 0.3) ||
+    !within(p.max, 1, 24)
+  )
+    throw Error("작업 설정이 올바르지 않아요.");
   if (p.look !== undefined && p.look !== 2)
     throw Error("지원하지 않는 작업 형식이에요.");
   validateStickers(p.stickers);
@@ -515,7 +695,8 @@ export function safeProject(p) {
     validateStickers(i.stickers);
     if (
       (i.filter && !Object.hasOwn(LOOKS, i.filter)) ||
-      (i.font && !["hand", "clean"].includes(i.font))
+      (i.font && !Object.hasOwn(FONTS, i.font)) ||
+      (i.tint && !HEX.test(i.tint))
     )
       throw Error("사진 편집 정보가 올바르지 않아요.");
     if (
