@@ -6,8 +6,8 @@ import { FONTS } from "./fonts.js";
 /* The opening story: how a piece is made, told in five short scenes. It is
    drawn by the same code as real pieces, from the bundled example photos.
    scripts/intro-video.mjs saves the very same frames as a video file. */
-export const SCENES = [0, 2.1, 5.3, 9.7, 14];
-export const END = 16.6;
+export const SCENES = [0, 2.1, 5.3, 10.9, 15.2];
+export const END = 17.8;
 export const LINES = [
   "",
   "분위기를 고르고",
@@ -35,6 +35,26 @@ const WASH = [
 ];
 const CUTS = [0, 0.36, 0.7, 1, 1.24, 1.42, 1.56, 1.68, 1.8];
 const ORDER = [1, 0, 4, 3, 2, 5];
+/* The third scene's month, its days beside the 21st, and the day's photos. */
+const MONTH = [
+  3, 2, 2, 0, 4, 0, 1, 3, 2, 0, 2, 5, 6, 7, 3, 2, 2, 0, 0, 4, 6, 3, 0, 4, 0, 0,
+  0, 0, 0, 0, 0,
+];
+const DAYS = [
+  ["12.17", 4],
+  ["12.20", 5],
+  ["12.21", 0],
+  ["12.22", 2],
+  ["12.24", 3],
+];
+const TIMES = [
+  ["오전 8:10", 8.2],
+  ["오전 10:30", 10.5],
+  ["오후 12:40", 12.7],
+  ["오후 3:05", 15.1],
+  ["오후 5:20", 17.3],
+  ["오후 7:30", 19.5],
+];
 let set = null;
 /** Pieces the story shows, made once from the example photos. */
 function cast(demo) {
@@ -73,7 +93,7 @@ function card(c, p, preview, x, y, w, angle = 0, opts) {
   drawScene(c, p, w, h, preview, opts);
   c.restore();
 }
-function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08) {
+function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
@@ -82,12 +102,13 @@ function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08) {
   c.shadowOffsetY = s * 0.04;
   c.fillStyle = "#e4d8c8";
   c.beginPath();
-  c.roundRect(-s / 2, -s / 2, s, s, s * r);
+  c.roundRect(-s / 2, -h / 2, s, h, s * r);
   c.fill();
   c.shadowColor = "transparent";
   c.clip();
-  c.translate(-s / 2, -s / 2);
-  preview.photo(c, p, item, s);
+  const side = Math.max(s, h);
+  c.translate(-side / 2, -side / 2);
+  preview.photo(c, p, item, side);
   c.restore();
 }
 function finger(c, x, y, r, a, press = 1) {
@@ -238,67 +259,181 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     return;
   }
   if (n === 2) {
-    // The piece moves up; below it, days are turned and photos thrown in.
-    // Once the page is full the row drops away and the piece comes forward.
-    const k = spring(u, 6) * (1 - spring(u - 3.75, 6)),
-      dock = mix(big * 1.05, U * 0.4, k),
-      dy = mix(cy, room * 0.255, k),
+    // The picker as it is: the piece on top, a fan of days over the month's
+    // bars. A day opens into its photos over the hours, and they are thrown in.
+    // Then the row drops away and the piece comes forward.
+    const k = spring(u, 6) * (1 - spring(u - 4.9, 6)),
+      dock = mix(big * 1.05, U * 0.44, k),
+      dy = mix(cy, room * 0.262, k),
       dh = (dock * 16) / 9,
-      first = 0.75,
-      each = 0.5,
-      placed = items.map((item, i) =>
-        u > first + i * each + 0.42 ? item : q.ghosts[i],
-      ),
-      p = { ...q.base, items: placed },
-      s = U * 0.44,
-      ry = room * 0.63 + (1 - k) * room * 0.6,
-      pos = items.reduce(
-        (v, _, i) => v + spring(u - first - i * each - 0.1, 9),
-        0,
-      );
+      down = (1 - k) * room * 0.6,
+      first = 1.95,
+      each = 0.46,
+      lands = (i) => first + i * each + 0.42,
+      full = items.filter((_, i) => u > lands(i)).length,
+      p = {
+        ...q.base,
+        items: items.map((item, i) => (i < full ? item : q.ghosts[i])),
+      },
+      w = U * 0.25,
+      h = w / 0.76,
+      ry = room * 0.618 + down,
+      line = room * 0.822 + down,
+      open = smooth((u - 1.45) / 0.35),
+      shown = open * (1 - smooth((u - 4.85) / 0.25)),
+      day = spring(u - 0.7, 8),
+      pos = items
+        .slice(1)
+        .reduce((v, _, i) => v + spring(u - lands(i) + 0.12, 10), 0),
+      small = (px, weight = 600) =>
+        `${weight} ${U * px}px ${FONTS.clean.family}, sans-serif`;
     card(c, p, preview, X, dy, dock);
-    // Bars: how many photos each day holds.
-    const bars = [3, 6, 2, 5, 4, 7, 3, 5, 2, 6, 4];
-    bars.forEach((v, i) => {
-      c.fillStyle = i < pos + 2 ? "#ff6a4d" : "rgba(60,40,25,.32)";
+    const next = place(q.base, dock, dh, 6, full);
+    if (full < 6 && k > 0.5) {
+      c.save();
+      c.globalAlpha = smooth((k - 0.5) * 2);
+      c.translate(X - dock / 2 + next.x, dy - dh / 2 + next.y);
+      c.rotate(next.angle);
+      c.strokeStyle = "#ff6a4d";
+      c.lineWidth = U * 0.007;
+      c.shadowColor = "rgba(255,106,77,.7)";
+      c.shadowBlur = U * 0.03;
       c.beginPath();
-      const bh = v * U * 0.0095;
-      c.roundRect(
-        X + (i - 5) * U * 0.06 - U * 0.007,
-        room * 0.812 + (1 - k) * room * 0.6 - bh,
-        U * 0.018,
-        bh,
-        U * 0.007,
-      );
-      c.fill();
-    });
-    for (let i = items.length + 1; i >= 0; i--) {
-      const o = i - pos,
-        a = Math.abs(o);
-      if (o < -0.5 || a > 2.2) continue;
-      c.globalAlpha = clamp(
-        (i < items.length || o > 0.4 ? 1 : 0) * (2.2 - a),
-        0,
-        1,
-      );
-      photo(
-        c,
-        preview,
-        items[i % 6],
-        q.base,
-        X + o * s * 0.86,
-        ry + a * a * s * 0.03,
-        s * (1 - Math.min(a, 2) * 0.15),
-        clamp(o, -2, 2) * 0.11,
+      c.roundRect(-next.w / 2, -next.h / 2, next.w, next.h, U * 0.012);
+      c.stroke();
+      c.restore();
+    }
+    /* what lies under the cards */
+    const wide = U * 0.8,
+      left = X - wide / 2,
+      pill = (x, y, hh, a) => {
+        c.globalAlpha = a;
+        c.beginPath();
+        c.roundRect(x - U * 0.021, y - hh / 2, U * 0.042, hh, U * 0.021);
+        c.fillStyle = "rgba(255,255,255,.35)";
+        c.fill();
+        c.lineWidth = U * 0.0055;
+        c.strokeStyle = "#231d1a";
+        c.stroke();
+      };
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    if (open < 1) {
+      MONTH.forEach((v, i) => {
+        const bh = U * (v ? 0.022 + 0.056 * Math.sqrt(v / 7) : 0.01);
+        c.globalAlpha = 1 - open;
+        c.fillStyle = v ? "rgba(60,40,25,.5)" : "rgba(60,40,25,.28)";
+        c.beginPath();
+        c.roundRect(
+          left + (wide * (i + 0.5)) / 31 - U * 0.005,
+          line - bh,
+          U * 0.01,
+          bh,
+          U * 0.005,
+        );
+        c.fill();
+      });
+      pill(
+        left + (wide * (mix(19, 20, day) + 0.5)) / 31,
+        line - U * 0.042,
+        U * 0.115,
+        1 - open,
       );
     }
+    if (shown > 0) {
+      const at = (v) => left + wide * (0.02 + (0.96 * v) / 24),
+        y = line - U * 0.055,
+        i = clamp(Math.floor(pos), 0, 5),
+        now = mix(TIMES[i][1], (TIMES[i + 1] || TIMES[i])[1], pos - i);
+      c.globalAlpha = shown;
+      c.fillStyle = "rgba(60,40,25,.22)";
+      c.fillRect(left, y - U * 0.0025, wide, U * 0.005);
+      TIMES.forEach(([, v], j) => {
+        c.fillStyle = j < full ? "#ff6a4d" : "rgba(60,40,25,.62)";
+        c.fillRect(at(v) - U * 0.004, y - U * 0.014, U * 0.008, U * 0.028);
+      });
+      c.fillStyle = "#6d5d50";
+      c.font = small(0.031, 500);
+      for (const [v, name] of [
+        [6, "오전 6시"],
+        [12, "낮 12시"],
+        [18, "오후 6시"],
+      ])
+        c.fillText(name, at(v), line - U * 0.004);
+      pill(at(now), y, U * 0.082, shown);
+    }
+    /* the fan: days first, then the photos of the opened day */
+    const fan = (list, mid, spread, alpha) =>
+      list
+        .map((v, i) => [v, i - mid, i])
+        .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+        .forEach(([v, o, i]) => {
+          const a = Math.abs(o);
+          if (a > 2.8 || alpha <= 0) return;
+          const size = 1.06 - Math.min(a, 1) * 0.14;
+          c.save();
+          c.globalAlpha =
+            alpha * clamp(2.8 - a, 0, 1) * (1 - Math.min(a, 3) * 0.12);
+          c.translate(X + o * w * 1.16 * spread, ry + a * a * U * 0.018);
+          c.rotate(clamp(o, -3, 3) * 0.087 * spread);
+          c.scale(size, size);
+          for (const g of v.plates ? [-0.1, 0.09] : []) {
+            c.save();
+            c.translate(g * w * 0.7, -h * 0.04);
+            c.rotate(g);
+            c.fillStyle = g < 0 ? "#d9c8b2" : "#e6d8c5";
+            c.beginPath();
+            c.roundRect(-w / 2, -h / 2, w, h, w * 0.14);
+            c.fill();
+            c.restore();
+          }
+          photo(c, preview, v.item, q.base, 0, 0, w, 0, 0.14, h);
+          if (!v.plates) {
+            // A chosen photo keeps its number, as in the app.
+            const on = u > first + i * each,
+              r = w * 0.115;
+            c.beginPath();
+            c.arc(w / 2 - r * 1.5, -h / 2 + r * 1.5, r, 0, 7);
+            c.fillStyle = on ? "#ff6a4d" : "rgba(35,29,26,.2)";
+            c.fill();
+            c.lineWidth = w * 0.017;
+            c.strokeStyle = on ? "#ff6a4d" : "#fff";
+            c.stroke();
+            if (on) {
+              c.fillStyle = "#2a0d05";
+              c.font = small(0.034, 800);
+              c.fillText(i + 1, w / 2 - r * 1.5, -h / 2 + r * 1.55);
+              c.lineWidth = w * 0.032;
+              c.beginPath();
+              c.roundRect(-w / 2, -h / 2, w, h, w * 0.14);
+              c.stroke();
+            }
+          }
+          c.fillStyle = a < 0.5 ? "#231d1a" : "#6d5d50";
+          c.font = small(a < 0.5 ? 0.04 : 0.034, a < 0.5 ? 700 : 600);
+          c.fillText(v.name, 0, h / 2 + U * 0.04);
+          c.restore();
+        });
+    fan(
+      DAYS.map(([name, i]) => ({ name, item: items[i], plates: true })),
+      1 + day,
+      1 + open * 0.5,
+      1 - open,
+    );
+    fan(
+      items.map((item, i) => ({ name: TIMES[i][0], item })),
+      pos,
+      mix(0.15, 1, spring(u - 1.45, 8)),
+      shown,
+    );
     c.globalAlpha = 1;
     items.forEach((item, i) => {
-      const f = (u - first - i * each) / 0.44;
+      const f = (u - first - i * each) / 0.42;
       if (f <= 0 || f >= 1) return;
       const g = place(q.base, dock, dh, 6, i),
         e = smooth(f),
-        rise = 1 - Math.pow(1 - f, 1.8);
+        rise = 1 - Math.pow(1 - f, 1.8),
+        s = mix(w * 1.06, g.w * 0.92, e);
       photo(
         c,
         preview,
@@ -306,19 +441,39 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         q.base,
         mix(X, X - dock / 2 + g.x, e),
         mix(ry, dy - dh / 2 + g.y - g.w * 0.05, rise),
-        mix(s, g.w * 0.92, e),
+        s,
         mix(0, g.angle, e),
-        mix(0.08, 0.02, e),
+        mix(0.14, 0.02, e),
+        mix(h * 1.06, s, e),
       );
       if (f < 0.6)
         finger(
           c,
           X,
-          mix(ry + s * 0.2, ry - s * 0.35, f / 0.6),
+          mix(ry + h * 0.2, ry - h * 0.35, f / 0.6),
           U * 0.05,
           Math.sin((f / 0.6) * Math.PI) * 1.4,
         );
     });
+    const turn = (u - 0.55) / 0.5,
+      tap = (u - 1.22) / 0.42;
+    if (turn > 0 && turn < 1)
+      finger(
+        c,
+        X + mix(U * 0.2, -U * 0.16, smooth(turn)),
+        ry + h * 0.15,
+        U * 0.05,
+        Math.sin(turn * Math.PI) * 1.6,
+      );
+    if (tap > 0 && tap < 1)
+      finger(
+        c,
+        X,
+        ry + h * 0.1,
+        U * 0.05,
+        Math.sin(tap * Math.PI) * 1.6,
+        1.15 - 0.4 * Math.sin(tap * Math.PI),
+      );
     return;
   }
   if (n === 3) {
