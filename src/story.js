@@ -7,8 +7,10 @@ import { FONTS, fontCSS } from "./fonts.js";
    written on and coloured; and the finished page becomes one print itself. It is
    drawn by the same code as real pieces, from the bundled example photos.
    scripts/intro-video.mjs saves the very same frames as a video file. */
-export const SCENES = [0, 2.6, 6.6, 12.1, 17.2];
-export const END = 20.4;
+/** Playing speed. The times inside each scene are written for 1. */
+const RATE = 1.1;
+export const SCENES = [0, 2.6, 6.6, 12.1, 17.2].map((s) => s / RATE);
+export const END = 20.4 / RATE;
 export const LINES = [
   "",
   "배치를 고르고",
@@ -247,7 +249,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   const q = cast(demo);
   if (!q) return;
   const n = sceneAt(t),
-    u = t - SCENES[n],
+    u = (t - SCENES[n]) * RATE,
     room = H - foot,
     U = Math.min(W, room * 0.5625), // one phone-wide unit on any screen
     X = W / 2;
