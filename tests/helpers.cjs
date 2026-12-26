@@ -125,32 +125,22 @@ async function open(options = {}) {
     await tap("tour-skip"); // skipping once hides every tip
     await page.waitForSelector(".tour", { state: "detached" });
   };
-  /** Turns the first screen to a template by its id. */
+  /** The template the next steps start from, by its place on the first screen. */
+  let chosen = 0;
   const template = async (id) => {
-    for (let n = 0; n < 60; n++) {
-      const card = page.locator(`.tpl[data-key="t${id}"]`);
-      if (await card.count()) {
-        const a = await card.getAttribute("data-a");
-        if (a === "use") return;
-        await card.evaluate((e) => e.click());
-      } else
-        await page
-          .locator(".tpl")
-          .last()
-          .evaluate((e) => e.click());
-      await page.waitForTimeout(120);
-    }
-    throw Error("no template " + id);
+    chosen = Number(
+      await page.locator(`.tpl[data-key="t${id}"]`).getAttribute("data-n"),
+    );
   };
   /** Template -> photos -> editor. */
   const sample = async () => {
-    await tap("use");
+    await tap("use:" + chosen);
     await tap("sample");
     await tap("finish");
     await ready();
   };
   const bring = async (files) => {
-    await tap("use");
+    await tap("use:" + chosen);
     await page.locator("#upload").setInputFiles(files);
     await page.waitForSelector(".arc");
   };

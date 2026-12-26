@@ -3,59 +3,78 @@ import { createProject } from "./core.js";
 export const TEMPLATES = [
   {
     id: "scatter",
-    name: "흩어 놓기",
-    line: "조금씩 비뚤게 놓은 여섯 장",
+    from: 0,
+    name: "스크랩",
+    line: "자연스럽게 흩어진 6장",
     max: 6,
-    set: { motion: "scatter" },
-  },
-  {
-    id: "stack",
-    name: "겹쳐 쌓기",
-    line: "한 장씩 쌓이는 사진",
-    max: 8,
-    set: { motion: "stack" },
-  },
-  {
-    id: "grid",
-    name: "나란히",
-    line: "반듯하게 놓은 네 장",
-    max: 4,
-    set: { motion: "grid", tilt: 0 },
-  },
-  {
-    id: "strip",
-    name: "포토부스",
-    line: "나란히 두 줄",
-    max: 8,
-    set: { motion: "strip" },
+    set: { motion: "scatter", background: "#a3bdd1", pattern: "sun" },
   },
   {
     id: "cover",
-    name: "표지",
-    line: "크게 한 장, 곁에 두 장",
+    from: 1,
+    name: "매거진",
+    line: "큰 사진 1장과 작은 사진 2장",
     max: 3,
-    set: { motion: "cover", seed: 1 },
+    set: {
+      motion: "cover",
+      seed: 1,
+      ratio: "4:5",
+      background: "#5c2230",
+      pattern: "sun",
+    },
+  },
+  {
+    id: "single",
+    from: 2,
+    name: "폴라로이드",
+    line: "한 장만 담아도 충분해요",
+    max: 1,
+    set: {
+      motion: "stack",
+      ratio: "1:1",
+      background: "#e3c98f",
+      pattern: "sun",
+    },
+  },
+  {
+    id: "stack",
+    from: 3,
+    name: "스택",
+    line: "한 장씩 쌓이는 8장",
+    max: 8,
+    set: {
+      motion: "stack",
+      ratio: "4:5",
+      background: "#d3a3a4",
+      pattern: "sun",
+    },
   },
   {
     id: "cascade",
-    name: "흐르듯",
-    line: "위에서 아래로 이어지는 하루",
+    from: 4,
+    name: "하루 기록",
+    line: "위에서 아래로 이어지는 5장",
     max: 5,
-    set: { motion: "cascade", seed: 4 },
+    set: {
+      motion: "cascade",
+      seed: 4,
+      background: "#8f9f82",
+      pattern: "sun",
+    },
   },
   {
-    id: "wall",
-    name: "빼곡하게",
-    line: "한 장에 모은 열두 장",
-    max: 12,
-    set: { motion: "wall", tilt: 0.5 },
-  },
-  {
-    id: "diary",
-    name: "긴 하루",
-    line: "사진이 많은 날",
-    max: 24,
-    set: { motion: "scatter", tilt: 1.2, seed: 5 },
+    id: "grid",
+    from: 0,
+    name: "그리드",
+    line: "깔끔하게 정리한 4장",
+    max: 4,
+    set: {
+      motion: "grid",
+      tilt: 0,
+      ratio: "1:1",
+      background: "#f5f1e8",
+      pattern: "sun",
+    },
   },
 ];
 export const templateOf = (id) =>
@@ -73,9 +92,13 @@ export function fromTemplate(id, assets = [], extra = {}) {
 export function example(id, photos) {
   const list = Array.from(
       { length: Math.min(templateOf(id).max, 12) },
-      (_, i) => photos[i % 6],
+      (_, i) => photos[(i + templateOf(id).from) % 6],
     ),
     p = fromTemplate(id, list);
-  p.items.forEach((item, i) => (item.caption = list[i].name || ""));
+  p.font = "caveat";
+  p.items.forEach((item, i) => {
+    // The large photo of a magazine page has others lying on its caption.
+    item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";
+  });
   return p;
 }

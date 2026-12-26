@@ -7,56 +7,56 @@ import * as store from "./storage.js";
 export const TOURS = {
   home: [
     [
-      ".tpls",
-      "side",
-      "마음에 드는 분위기를 골라요",
-      "옆으로 밀면 다른 템플릿이 나와요",
+      ".tpl",
+      "tap",
+      "마음에 드는 템플릿을 눌러 보세요",
+      "사진만 고르면 바로 완성돼요",
     ],
   ],
   pick: [
     [
       ".flip",
       "side",
-      "날짜를 넘겨요",
-      "옆으로 밀거나 아래 막대를 문질러요. 누르면 그날 사진이 펼쳐져요",
+      "옆으로 밀어 날짜를 바꿔요",
+      "아래 그래프를 밀면 더 빨리 넘어가요",
     ],
     [
       ".flip",
       "up",
-      "위로 밀면 템플릿에 쏙",
-      "사진을 눌러도 들어가요. 길게 누르면 크게 보여요",
+      "사진을 위로 밀면 추가돼요",
+      "날짜를 누르면 그날 사진이 펼쳐져요. 길게 누르면 크게 볼 수 있어요",
     ],
     [
       ".dock",
       "tap",
-      "담은 사진을 누르면 빠져요",
-      "자리가 비면 다른 사진을 넣을 수 있어요",
+      "추가한 사진을 누르면 빠져요",
+      "언제든 다른 사진으로 바꿀 수 있어요",
     ],
   ],
   edit: [
     [
       ".stage",
       "tap",
-      "사진을 누르면 커져요",
-      "크게 연 채로 옆으로 밀면 다음 사진, 아래로 밀면 닫혀요",
+      "사진을 눌러 하나씩 편집해요",
+      "옆으로 밀면 다음 사진, 아래로 밀면 닫혀요",
     ],
     [
       ".stage",
       "tap",
       "배경을 누르면 색이 바뀌어요",
-      "톡톡 누를 때마다 다른 색이 번져요",
+      "누를 때마다 다른 색을 보여드려요",
     ],
     [
       ".stage",
       "hold",
-      "길게 누르면 사진이 들려요",
-      "다른 사진 위에 놓으면 자리를 바꾸고, 아래로 가져가면 빠져요",
+      "길게 눌러 사진을 옮겨요",
+      "다른 사진 위에 놓으면 순서가 바뀌고, 아래로 끌면 삭제돼요",
     ],
     [
       ".cluster",
       "tap",
       "재생 · 배경 · 비율 · 테마",
-      "전체 분위기는 여기서 한 번에 바꿔요",
+      "전체 스타일은 여기서 바꿔요",
     ],
   ],
 };
@@ -92,7 +92,7 @@ export function view() {
   const { id, step } = S.tour,
     list = TOURS[id],
     [, move, title, text] = list[step];
-  return `<div class="tour" data-key="tour" role="dialog" aria-modal="true" aria-label="사용법"><div class="spot" data-live="1"><i class="hand ${move}" data-key="${id}${step}"></i></div><div class="tip glass" data-live="1">${list.length > 1 ? `<p class="count">${step + 1} / ${list.length}</p>` : ""}<h2 tabindex="-1">${title}</h2><p>${text}</p><div><button type="button" class="txt" data-a="tour-skip">건너뛰기</button><button type="button" class="pri" data-a="tour-next">${step + 1 < list.length ? "다음" : "알겠어요"}</button></div></div></div>`;
+  return `<div class="tour" data-key="tour" role="dialog" aria-modal="true" aria-label="사용법"><div class="spot" data-live="1"><i class="hand ${move}" data-key="${id}${step}"></i></div><div class="tip glass" data-live="1">${list.length > 1 ? `<p class="count">${step + 1} / ${list.length}</p>` : ""}<h2 tabindex="-1">${title}</h2><p>${text}</p><div><button type="button" class="txt" data-a="tour-skip">건너뛰기</button><button type="button" class="pri" data-a="tour-next">${step + 1 < list.length ? "다음" : "시작하기"}</button></div></div></div>`;
 }
 /** Puts the light on its target and the words where there is room. */
 export function place() {

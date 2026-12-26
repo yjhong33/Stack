@@ -13,6 +13,7 @@ import {
 import { drawScene } from "./render.js";
 import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
 import { TEMPLATES, example } from "./templates.js";
+import { isSample } from "./media.js";
 import { Spring, Speed, calm } from "./motion.js";
 import { SCENES, END, sceneAt, drawStory } from "./story.js";
 import * as pick from "./picker.js";
@@ -411,7 +412,7 @@ function stage(c, W, H, u) {
 const demos = new Map();
 export function demo(id) {
   if (!demos.has(id)) {
-    const all = [...S.assets.values()].filter((a) => a.sample);
+    const all = [...S.assets.values()].filter(isSample);
     if (!all.length) return null;
     demos.set(id, example(id, all));
   }

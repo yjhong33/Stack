@@ -2,7 +2,7 @@
 from pathlib import Path
 import base64
 root = Path(__file__).resolve().parent
-asset = 'data:image/png;base64,' + base64.b64encode((root.parent/'assets/sample-sheet.png').read_bytes()).decode()
+asset = 'data:image/png;base64,' + base64.b64encode((root/'assets/sample-sheet.png').read_bytes()).decode()
 css = (root/'style.css').read_text().replace('../assets/sample-sheet.png', asset)
 js = (root/'app.js').read_text().replace('assets/sample-sheet.png', asset)
 html = (root/'index.html').read_text().replace('<link rel="stylesheet" href="src/style.css">', '<style>'+css+'</style>')

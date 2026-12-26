@@ -1,13 +1,13 @@
 import { FONTS } from "./fonts.js";
 import { known, TEXT_STYLES } from "./stickers.js";
 export const MODES = {
-  scatter: "흩어 놓기",
-  stack: "겹쳐 쌓기",
-  grid: "나란히",
+  scatter: "스크랩",
+  stack: "스택",
+  grid: "그리드",
   strip: "포토부스",
-  cover: "표지",
-  cascade: "흐르듯",
-  wall: "빼곡하게",
+  cover: "매거진",
+  cascade: "하루 기록",
+  wall: "모자이크",
 };
 export const RATIOS = {
   "9:16": [1080, 1920],
@@ -76,11 +76,14 @@ Object.assign(THEMES, {
 });
 export const BACKGROUNDS = {
   "": "기본",
-  "#f5f1e8": "종이",
+  "#f5f1e8": "크림",
+  "#5c2230": "와인",
   "#4d0f1c": "버건디",
   "#dedad3": "웜 그레이",
-  "#a9bfd0": "스카이",
-  "#d9b9bf": "로즈",
+  "#a3bdd1": "스카이",
+  "#a9bfd0": "하늘",
+  "#d3a3a4": "로즈",
+  "#d9b9bf": "핑크",
   "#a9b39c": "세이지",
   "#e6d6ae": "버터",
   "#b9674c": "테라코타",
@@ -106,11 +109,12 @@ export const TINTS = {
   "#17171a": "블랙",
 };
 export const PATTERNS = {
-  plain: "무지",
-  stripe: "줄무늬",
+  sun: "햇살",
+  plain: "종이",
+  stripe: "스트라이프",
   check: "체크",
-  dot: "물방울",
-  grid: "모눈",
+  dot: "도트",
+  grid: "그리드",
   tile: "타일",
   palms: "야자수",
   city: "야경",
@@ -315,11 +319,11 @@ export const STYLES = {
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
-    name: "따뜻하게",
+    name: "웜톤",
     filter: "saturate(.88) contrast(.97) sepia(.16) brightness(1.02)",
   },
   fade: {
-    name: "바랜 색",
+    name: "페이드",
     filter: "saturate(.62) contrast(.86) brightness(1.07)",
   },
   mono: { name: "흑백", filter: "grayscale(1) contrast(1.12)" },

@@ -1,5 +1,15 @@
 # Stack 검증 기록
 
+## 1.3 (`claude/stack-redesign-v2`)
+
+환경: Linux, Chromium(Playwright). `npm run check`, 단위 검사 14개, 브라우저 검사 5종(app-flow, resilience, studio, native, story), 단일 HTML 검사, `cap sync ios`를 이 버전의 코드로 실행해 통과했다.
+
+- 새로 확인: 그래프를 문지르는 동안 날짜가 손가락을 따라 바뀜(CPU 4배 감속, 28일 중 27일 표시, 프레임 중앙값 16.7ms). 앨범을 바꾸면 사진이 있는 달로 이동하고 다시 모든 사진으로 돌아옴(사진첩 연결부는 가짜).
+- 안전 영역 59/34pt와 키보드 336pt를 흉내 낸 화면, 320×568, 844×390을 캡처로 확인했다.
+- **실행하지 않은 것:** 앨범 Swift 코드의 컴파일, 시뮬레이터, 실제 iPhone, Safari, VoiceOver.
+
+---
+
 ## 1.2 (`claude/stack-redesign-v2`)
 
 환경: Linux, Chromium(Playwright). 아래는 모두 이 버전의 코드로 실행했다.

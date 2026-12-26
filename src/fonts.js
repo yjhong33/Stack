@@ -1,7 +1,7 @@
 /* Lettering for captions and text stickers. All files are bundled, SIL OFL. */
 export const FONTS = {
   tail: { name: "Diner", family: "StackTail", scale: 1.16, ko: "StackHand" },
-  hand: { name: "펜글씨", family: "StackHand", scale: 1.3 },
+  hand: { name: "나눔펜", family: "StackHand", scale: 1.3 },
   italic: {
     name: "Paris",
     family: "StackItalic",
@@ -38,11 +38,11 @@ export const FONTS = {
     ko: "StackHand",
   },
   pop: { name: "POP", family: "StackPop", scale: 1, ko: "StackRound" },
-  gaegu: { name: "삐뚤", family: "StackGaegu", scale: 1.12 },
-  round: { name: "동글", family: "StackRound", scale: 1 },
-  flower: { name: "꽃잎", family: "StackFlower", scale: 1.1 },
-  bold: { name: "굵게", family: "StackBold", scale: 1.05 },
-  clean: { name: "고딕", family: "StackUI", weight: 600, scale: 0.88 },
+  gaegu: { name: "개구", family: "StackGaegu", scale: 1.12 },
+  round: { name: "주아", family: "StackRound", scale: 1 },
+  flower: { name: "감자꽃", family: "StackFlower", scale: 1.1 },
+  bold: { name: "도현", family: "StackBold", scale: 1.05 },
+  clean: { name: "프리텐다드", family: "StackUI", weight: 600, scale: 0.88 },
   neon: { name: "Neon", family: "StackNeon", scale: 0.86, ko: "StackBold" },
 };
 export const fontCSS = (id, px) => {

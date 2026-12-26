@@ -10,6 +10,7 @@ import {
 } from "./core.js";
 import { drawScene } from "./render.js";
 import { isNative } from "./platform.js";
+import { isSample } from "./media.js";
 import { Deck, Speed, Spring, calm, fly, growFrom } from "./motion.js";
 import * as native from "./nativeAssets.js";
 
@@ -196,6 +197,8 @@ const base = (month) => ({
   loading: false,
   older: null,
   newer: null,
+  album: null, // everything, or { id, title }
+  albums: [],
 });
 const spread = new Spring(1, () => arrange(), { response: 0.5, damping: 0.72 }),
   rise = new Spring(0, () => arrange(), {
@@ -225,9 +228,9 @@ export function sizes() {
     W = el?.clientWidth || S.size.w,
     H = el?.clientHeight || 170,
     // Small enough to see two days on either side.
-    w = Math.round(Math.min(clamp(H - 52, 64, 200) * 0.76, W * 0.235)),
-    h = Math.round(w / 0.76);
-  return { W, H, w, h, step: Math.max(w * 1.16, 88) };
+    w = Math.round(Math.min(clamp(H - 44, 64, 230) * 0.78, W * 0.27)),
+    h = Math.round(w / 0.78);
+  return { W, H, w, h, step: Math.max(w * 1.08, 84) };
 }
 /** Puts the cards in a fan, where the finger or the spring has them. */
 export function arrange() {
@@ -281,15 +284,22 @@ export function slots() {
   );
 }
 async function load(month, last = true) {
-  const k = S.pick;
+  const k = S.pick,
+    album = k.album?.id;
   k.month = month;
   let photos;
   if (k.source === "native" && S.access !== "prompt" && S.access !== "denied") {
     k.loading = true;
     app.render();
     try {
-      const r = await native.listMonth(month);
-      if (S.pick !== k || k.month !== month) return;
+      const r = await native.listMonth(month, k.album?.id);
+      if (S.pick !== k || k.month !== month || k.album?.id !== album) return;
+      if (r.missing) {
+        // The album was deleted in Photos meanwhile.
+        k.album = null;
+        app.toast("앨범을 찾을 수 없어 모든 사진을 보여드려요");
+        return load(month, last);
+      }
       photos = r.photos;
       k.older = r.older || null;
       k.newer = r.newer || null;
@@ -360,7 +370,7 @@ export async function welcome(assets) {
       ),
     );
   } else
-    app.toast(`${assets.length}장을 정리했어요. ${room()}장까지 골라 주세요`);
+    app.toast(`${assets.length}장을 가져왔어요. ${room()}장까지 골라 주세요`);
 }
 const centre = (r) => ({
   left: r.left + r.width / 2 - 50,
@@ -370,6 +380,22 @@ const centre = (r) => ({
 });
 export const reload = () => load(S.pick.month);
 export const toMonth = (m) => /^\d{4}-\d{2}$/.test(m) && load(m);
+/** Albums are read when the list is opened. */
+export async function readAlbums() {
+  const k = S.pick;
+  if (k.source !== "native" || !["granted", "limited"].includes(S.access))
+    return;
+  k.albums = await native.listAlbums();
+  if (S.pick === k) app.render();
+}
+/** Shows one album, starting at the month closest to the one on screen. */
+export async function toAlbum(id) {
+  const k = S.pick;
+  k.album = k.albums.find((a) => a.id === id) || null;
+  await load(k.month);
+  if (S.pick === k && !day() && (k.older || k.newer))
+    await load(k.older || k.newer, !!k.older);
+}
 export function stepMonth(n) {
   const [y, m] = S.pick.month.split("-").map(Number);
   return load(monthOf(new Date(y, m - 1 + n, 15)), n < 0);
@@ -377,7 +403,7 @@ export function stepMonth(n) {
 /** Example photos behave like one undated day. */
 export function samples() {
   const k = S.pick,
-    list = [...S.assets.values()].filter((a) => a.sample),
+    list = [...S.assets.values()].filter(isSample),
     from = document.querySelector("#app .browse-main")?.getBoundingClientRect();
   for (const a of list) k.entries.set(a.id, a);
   Object.assign(k, {
@@ -453,8 +479,8 @@ export function toggle(id, force, from) {
 const full = () => {
   app.toast(
     S.adding
-      ? `이 스택은 ${limit()}장까지 담아요`
-      : `이 템플릿은 ${limit()}장까지 담아요. 위에서 하나를 빼면 바꿀 수 있어요`,
+      ? `사진은 ${limit()}장까지 넣을 수 있어요`
+      : `이 템플릿은 ${limit()}장까지 넣을 수 있어요`,
   );
   document.querySelector("#app .dock")?.animate?.(
     calm()
@@ -588,14 +614,24 @@ export async function unpeek() {
   app.render();
 }
 /* ---- the bar graph and the hours ---- */
+/** The cards run along under the finger, through every day it passes. */
 export function scrub(e, el) {
   const r = el.getBoundingClientRect(),
     v = (e.clientX - r.left) / r.width,
     at = slots();
   if (!at.length) return;
-  const far = at.map((x) => Math.abs(x - v)),
-    n = far.indexOf(Math.min(...far));
-  if (n !== Math.round(deck.spring.target)) deck.to(n);
+  const n = at.findIndex((x) => x >= v),
+    to =
+      n < 0
+        ? at.length - 1
+        : n === 0
+          ? 0
+          : n - 1 + (v - at[n - 1]) / (at[n] - at[n - 1] || 1);
+  deck.spring.tune(0.12, 1).to(to);
+}
+export function scrubbed() {
+  deck.spring.tune(0.46, 0.82);
+  deck.to(Math.round(deck.spring.target));
 }
 export function scrubKey(e) {
   const k = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[e.key];

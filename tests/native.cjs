@@ -24,8 +24,20 @@ const { open, photos, assert } = require("./helpers.cjs");
         requestPhotos: () => ({
           status: (window.access = window.answer || "granted"),
         }),
-        listPhotos: ({ month }) => {
+        listAlbums: () => ({
+          albums: [{ id: "trip/L0/040", title: "여행", count: 1, cover: "d" }],
+        }),
+        listPhotos: ({ month, album }) => {
           const m = month || "2026-12";
+          if (album === "gone") return { photos: [], missing: true };
+          if (album)
+            return {
+              photos: (m === "2026-10" ? months[m] : []).map(
+                ([id, date, time]) => ({ id, date, time }),
+              ),
+              older: m > "2026-10" ? "2026-10" : "",
+              newer: "",
+            };
           return {
             month: m,
             photos: (months[m] || []).map(([id, date, time]) => ({
@@ -81,7 +93,7 @@ const { open, photos, assert } = require("./helpers.cjs");
 
   // Refused: explained, with a way on.
   await page.evaluate(() => (window.answer = "denied"));
-  await tap("use");
+  await tap("use:0");
   assert.ok(!(await calls()).includes("requestPhotos"));
   await tap("by-date");
   await page.waitForSelector('[data-a="open-settings"]');
@@ -94,6 +106,24 @@ const { open, photos, assert } = require("./helpers.cjs");
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await page.waitForSelector(".arc");
+  // Another album: it opens at its nearest month, and everything comes back.
+  assert.match(await page.locator(".album-btn").innerText(), /모든 사진/);
+  await tap("albums");
+  await page.waitForSelector('[data-a^="album:trip"]');
+  await page.screenshot({ path: "review/native-albums.png" });
+  await page.locator('[data-a^="album:trip"]').click();
+  await t.until(
+    async () => /10월 3일/.test(await page.locator(".day h2").innerText()),
+    "the album's own month",
+  );
+  assert.match(await page.locator(".album-btn").innerText(), /여행/);
+  await tap("albums");
+  await tap("album:");
+  await page.locator('[data-i="month"]').fill("2026-12");
+  await t.until(
+    async () => /24일/.test(await page.locator(".day h2").innerText()),
+    "all photos again",
+  );
   await tap("view:grid");
   assert.match(await page.locator(".day h2").last().innerText(), /24일/);
   await page.waitForFunction(() =>

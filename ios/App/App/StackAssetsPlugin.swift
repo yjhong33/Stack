@@ -16,6 +16,7 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "managePhotos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "listPhotos", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "listAlbums", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "photoThumbnail", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "loadPhoto", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pasteSticker", returnType: CAPPluginReturnPromise)
@@ -80,7 +81,39 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
         return status == .authorized || status == .limited
     }
 
+    /// Favourites, the person's own albums and shared albums that hold photos.
+    @objc func listAlbums(_ call: CAPPluginCall) {
+        guard readable() else {
+            call.reject("사진 접근이 꺼져 있어요.")
+            return
+        }
+        work.async {
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            let kinds: [(PHAssetCollectionType, PHAssetCollectionSubtype)] = [
+                (.smartAlbum, .smartAlbumFavorites), (.album, .albumRegular), (.album, .albumCloudShared)
+            ]
+            var albums: [[String: Any]] = []
+            for (type, subtype) in kinds {
+                PHAssetCollection.fetchAssetCollections(with: type, subtype: subtype, options: nil)
+                    .enumerateObjects { album, _, _ in
+                        let photos = PHAsset.fetchAssets(in: album, options: options)
+                        guard let cover = photos.firstObject else { return }
+                        albums.append([
+                            "id": album.localIdentifier,
+                            "title": album.localizedTitle ?? "앨범",
+                            "count": photos.count,
+                            "cover": cover.localIdentifier
+                        ])
+                    }
+            }
+            call.resolve(["albums": albums])
+        }
+    }
+
     /// Photos taken in "yyyy-MM", oldest first, plus photos without a capture date.
+    /// With `album`, only the photos of that album.
     @objc func listPhotos(_ call: CAPPluginCall) {
         guard readable() else {
             call.reject("사진 접근이 꺼져 있어요.")
@@ -93,6 +126,19 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("날짜를 읽지 못했어요.")
                 return
             }
+            var album: PHAssetCollection?
+            if let id = call.getString("album"), !id.isEmpty {
+                album = PHAssetCollection.fetchAssetCollections(
+                    withLocalIdentifiers: [id], options: nil).firstObject
+                if album == nil {
+                    call.resolve(["photos": [[String: Any]](), "missing": true])
+                    return
+                }
+            }
+            func fetch(_ options: PHFetchOptions) -> PHFetchResult<PHAsset> {
+                if let album = album { return PHAsset.fetchAssets(in: album, options: options) }
+                return PHAsset.fetchAssets(with: options)
+            }
             let day = self.formatter("yyyy-MM-dd"), time = self.formatter("HH:mm")
             let options = PHFetchOptions()
             options.predicate = NSPredicate(
@@ -100,7 +146,7 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
                 PHAssetMediaType.image.rawValue, start as NSDate, end as NSDate)
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
             var photos: [[String: Any]] = []
-            PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+            fetch(options).enumerateObjects { asset, _, _ in
                 guard let date = asset.creationDate else { return }
                 photos.append([
                     "id": asset.localIdentifier,
@@ -112,7 +158,7 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
             undatedOptions.predicate = NSPredicate(
                 format: "mediaType == %d AND creationDate == nil", PHAssetMediaType.image.rawValue)
             undatedOptions.fetchLimit = 200
-            PHAsset.fetchAssets(with: undatedOptions).enumerateObjects { asset, _, _ in
+            fetch(undatedOptions).enumerateObjects { asset, _, _ in
                 photos.append(["id": asset.localIdentifier])
             }
             // Nearest months that have photos, so an empty month can offer a way out.
@@ -123,7 +169,7 @@ public final class StackAssetsPlugin: CAPPlugin, CAPBridgedPlugin {
                     format: "mediaType == %d AND " + format, PHAssetMediaType.image.rawValue, date as NSDate)
                 options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: ascending)]
                 options.fetchLimit = 1
-                return PHAsset.fetchAssets(with: options).firstObject?.creationDate.map { month.string(from: $0) } ?? ""
+                return fetch(options).firstObject?.creationDate.map { month.string(from: $0) } ?? ""
             }
             call.resolve([
                 "photos": photos,

@@ -324,13 +324,76 @@ export function drawCard(c, p, item, source, w, { strip, number = 1 } = {}) {
   if (family === "tape")
     tape(c, w, w * 0.5, rnd(number) * 0.2 - 0.1, "rgba(240,226,184,.86)");
 }
+/** Light through a window with leaves in front, laid over the page colour.
+    It is drawn very small and enlarged, which softens it on every browser. */
+function sun(c, bg, W, H) {
+  const small = document.createElement("canvas"),
+    w = (small.width = 72),
+    h = (small.height = Math.max(24, Math.round((72 * H) / W))),
+    s = small.getContext("2d"),
+    pale = light(bg) > 0.8,
+    dark = light(bg) < 0.35,
+    k = Math.max(w, h * 0.8) / 72;
+  s.fillStyle = bg;
+  s.fillRect(0, 0, w, h);
+  // The room falls off into shade away from the window.
+  const fall = s.createLinearGradient(w, 0, 0, h);
+  fall.addColorStop(0, `rgba(255,240,214,${dark ? 0.1 : 0.22})`);
+  fall.addColorStop(0.45, "rgba(255,240,214,0)");
+  fall.addColorStop(1, `rgba(24,20,34,${pale ? 0.1 : dark ? 0.34 : 0.2})`);
+  s.fillStyle = fall;
+  s.fillRect(0, 0, w, h);
+  s.save();
+  s.translate(w * 0.56, h * 0.42);
+  s.transform(1, 0.2, -0.46, 1, 0, 0);
+  s.scale(k, k);
+  s.fillStyle = `rgba(255,238,206,${pale ? 0.75 : dark ? 0.2 : 0.42})`;
+  for (let x = 0; x < 2; x++)
+    for (let y = 0; y < 3; y++) s.fillRect(-25 + x * 27, -44 + y * 31, 24, 28);
+  s.restore();
+  s.strokeStyle = s.fillStyle = `rgba(30,26,40,${pale ? 0.07 : 0.13})`;
+  for (const [x, y, a, n] of [
+    [w * 1.02, h * 0.02, 2.5, 7],
+    [w * 0.98, h * 0.3, 2.9, 6],
+  ]) {
+    s.save();
+    s.translate(x, y);
+    s.rotate(a);
+    s.scale(k, k);
+    s.lineWidth = 1;
+    s.beginPath();
+    s.moveTo(0, 0);
+    s.lineTo(n * 7, 0);
+    s.stroke();
+    for (let i = 1; i < n; i++)
+      for (const d of [-1, 1]) {
+        s.beginPath();
+        s.ellipse(i * 7, d * 5, 6.4, 2.1, d * 0.8, 0, 7);
+        s.fill();
+      }
+    s.restore();
+  }
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = "high";
+  // Twice: once to a middle size, so the enlargement shows no squares.
+  const mid = document.createElement("canvas");
+  mid.width = w * 5;
+  mid.height = h * 5;
+  const m = mid.getContext("2d");
+  m.imageSmoothingQuality = "high";
+  m.drawImage(small, 0, 0, mid.width, mid.height);
+  c.drawImage(mid, 0, 0, W, H);
+  specks(c, W, H, "rgba(255,255,255,.09)", 900, Math.max(0.6, W / 700));
+  specks(c, W, H, "rgba(40,30,30,.05)", 900, Math.max(0.6, W / 700));
+}
 /** Patterned papers. The page colour stays the one people picked. */
 function pattern(c, id, bg, W, H) {
   const pale = light(bg) > 0.8,
     soft = pale ? "rgba(120,90,60,.13)" : "rgba(255,255,255,.2)";
   c.fillStyle = bg;
   c.fillRect(0, 0, W, H);
-  if (NIGHT[id]) NIGHT[id](c, W, H);
+  if (id === "sun") sun(c, bg, W, H);
+  else if (NIGHT[id]) NIGHT[id](c, W, H);
   else if (id === "stripe") {
     const q = W / 13;
     c.fillStyle = pale ? "rgba(190,150,110,.28)" : "rgba(255,252,244,.82)";

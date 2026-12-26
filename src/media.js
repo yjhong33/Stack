@@ -2,13 +2,16 @@ import exifr from "exifr";
 import { localDate, createProject } from "./core.js";
 /** Photos per import. They are sorted by day first and chosen afterwards. */
 const MANY = 60;
+/** Changes with the pictures: a piece saved with older examples keeps them. */
+const SAMPLE_ID = "stack-sample-b";
+export const isSample = (a) => a.id.startsWith(SAMPLE_ID);
 export const SAMPLE_NAMES = [
-  "느린 아침",
-  "코펜하겐",
-  "꽃 한 다발",
-  "우리",
-  "저녁 바다",
-  "골목 자전거",
+  "happy birthday",
+  "golden hour",
+  "cat nap",
+  "winter lights",
+  "for you",
+  "slow brunch",
 ];
 export async function decode(blob, max = 1600) {
   let image;
@@ -131,12 +134,12 @@ export async function importPhotos(
   return { assets, errors };
 }
 export async function sampleAssets() {
-  const response = await fetch("./assets/sample-sheet.png");
+  const response = await fetch("./assets/sample-sheet.jpg");
   if (!response.ok) throw Error("예시 사진을 불러오지 못했어요.");
-  const sheet = await decode(await response.blob(), 1600);
+  const sheet = await decode(await response.blob(), 1920);
   const cut = async (_, i) => {
     const c = document.createElement("canvas");
-    c.width = c.height = 512;
+    c.width = c.height = 640;
     c.getContext("2d").drawImage(
       sheet,
       ((i % 3) * sheet.width) / 3,
@@ -145,19 +148,19 @@ export async function sampleAssets() {
       sheet.height / 2,
       0,
       0,
-      512,
-      512,
+      640,
+      640,
     );
     const blob = await canvasBlob(c, "image/jpeg", 0.95);
     return {
-      id: "stack-sample-" + i,
+      id: SAMPLE_ID + i,
       blob,
       preview: blob,
       name: SAMPLE_NAMES[i],
       date: null,
       sample: true,
-      width: 512,
-      height: 512,
+      width: 640,
+      height: 640,
     };
   };
   const assets = await Promise.all(Array.from({ length: 6 }, cut));

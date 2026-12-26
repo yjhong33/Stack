@@ -134,7 +134,7 @@ function ask(
   });
 }
 const showError = (e) =>
-  ask(e?.message || "작업을 끝내지 못했어요. 다시 시도해 주세요.");
+  ask(e?.message || "문제가 생겼어요. 다시 시도해 주세요.");
 
 /* ---- drawing the screen ---- */
 function measure() {
@@ -147,7 +147,6 @@ function measure() {
 app.render = () => {
   measure();
   patch(root, screen());
-  if (S.route === "home") home.arrange();
   if (S.route === "browse" && S.pick) {
     pick.arrange();
     pick.hydrate(root);
@@ -184,8 +183,8 @@ function leave(el, frames, duration = 240) {
 const DEPTH = {
   intro: 0,
   home: 1,
-  library: 2,
-  settings: 2,
+  library: 1,
+  settings: 1,
   browse: 2,
   privacy: 3,
   edit: 3,
@@ -296,7 +295,7 @@ app.go = async (route, { replace = false } = {}) => {
 function picturePlace(from, to) {
   const el =
     from === "home" && to === "browse"
-      ? root.querySelector(`.tpl[data-n="${S.tpl}"]`)
+      ? root.querySelector(`.tpl[data-n="${S.tpl}"] canvas`)
       : to === "edit" && from === "browse"
         ? root.querySelector('canvas[data-t="draft"]')
         : to === "edit" && opening
@@ -387,7 +386,7 @@ async function flushSave() {
     S.saveFailed = true;
     app.render();
     throw Error(
-      "기기에 저장하지 못했어요. 저장 공간을 확인해 주세요. 편집 내용은 그대로 있어요.",
+      "기기에 저장하지 못했어요. 저장 공간을 확인해 주세요. 편집 중인 내용은 남아 있어요.",
     );
   }
 }
@@ -464,11 +463,11 @@ async function start(assets, extra = {}) {
     main = days.reduce((a, d) => (count(d) > count(a) ? d : a), days[0]);
   const own = !assets.every((a) => a.sample);
   const p = {
-    ...clone(S.draft || fromTemplate("diary")),
+    ...clone(S.draft || fromTemplate("scatter")),
     id: crypto.randomUUID(),
     items: createProject(assets).items,
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
-    ...(own ? {} : { sample: true }),
+    ...(own ? {} : { sample: true, font: "caveat" }),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     ...extra,
@@ -513,7 +512,7 @@ async function use(assets) {
   prepare(S.p);
 }
 app.removePhoto = (i) => {
-  if (S.p.items.length < 2) return app.toast("한 장은 남겨 두어야 해요");
+  if (S.p.items.length < 2) return app.toast("사진이 한 장은 있어야 해요");
   app.edit((p) => p.items.splice(i, 1), { quiet: true });
   const last = S.p.items.length - 1;
   S.photo = Math.min(S.photo, last);
@@ -524,7 +523,7 @@ app.removePhoto = (i) => {
     stage.reset();
   }
   app.render();
-  app.toast("사진을 뺐어요", true);
+  app.toast("사진을 삭제했어요", true);
 };
 const scope = (p) => (S.focus >= 0 ? [p.items[S.focus]] : p.items);
 
@@ -603,7 +602,7 @@ app.dropSticker = () => {
   S.sheet = "";
   shown = "";
   app.render();
-  app.toast("스티커를 뗐어요", true);
+  app.toast("스티커를 삭제했어요", true);
 };
 async function importSticker(blob) {
   if (!blob) return;
@@ -656,7 +655,7 @@ async function pasteSticker() {
   try {
     items = await navigator.clipboard.read();
   } catch {
-    return app.toast("이미지를 복사한 뒤 붙여넣기 단축키를 눌러 주세요");
+    return app.toast("이미지를 복사한 다음 붙여넣어 주세요");
   }
   for (const item of items) {
     const type = item.types.find((t) => t.startsWith("image/"));
@@ -720,14 +719,14 @@ async function finishPicking() {
   S.busy = null;
   aborter = null;
   app.render();
-  if (signal.aborted) return app.toast("가져오기를 멈췄어요");
+  if (signal.aborted) return app.toast("가져오기를 취소했어요");
   if (
     failed &&
     !(
       done.length &&
       (await ask(`${failed}장을 가져오지 못했어요`, reason, {
         cancel: true,
-        confirm: `${done.length}장만 넣기`,
+        confirm: `${done.length}장만 추가`,
       }))
     )
   )
@@ -760,7 +759,7 @@ $("#upload").addEventListener("change", async (e) => {
   } catch (err) {
     S.busy = null;
     app.render();
-    if (err.name === "AbortError") app.toast("가져오기를 멈췄어요");
+    if (err.name === "AbortError") app.toast("가져오기를 취소했어요");
     else await showError(err);
   } finally {
     aborter = null;
@@ -815,8 +814,8 @@ async function make(kind) {
           "이 브라우저는 영상 만들기를 지원하지 않아요. 사진으로 저장할 수 있어요.",
         );
       S.busy.note = type.startsWith("video/mp4")
-        ? "재생하면서 만들어요. 끝날 때까지 앱을 열어 두세요"
-        : "재생하면서 만들어요. 이 브라우저의 영상은 일부 앱에서 열리지 않을 수 있어요";
+        ? "저장하는 동안 앱을 닫지 말아 주세요"
+        : "이 브라우저에서 만든 영상은 일부 앱에서 열리지 않을 수 있어요";
       app.render();
     }
     const blobs = video
@@ -847,10 +846,10 @@ async function make(kind) {
         dropOutput();
         app.render();
       } else app.shut();
-      return app.toast("만들기를 멈췄어요. 작업은 그대로 있어요");
+      return app.toast("저장을 취소했어요");
     }
     S.out.error =
-      e.message || "저장 공간이 부족할 수 있어요. 작업은 그대로 있어요.";
+      e.message || "저장 공간이 부족할 수 있어요. 편집한 내용은 남아 있어요.";
   } finally {
     S.busy = null;
     aborter = null;
@@ -873,7 +872,7 @@ async function saveFiles() {
     download(f.blob, f.name);
     await new Promise((r) => setTimeout(r, 250));
   }
-  app.toast("파일로 저장했어요");
+  app.toast("저장했어요");
 }
 async function waiting(note, work) {
   S.busy = { kind: "wait", note };
@@ -892,9 +891,7 @@ $("#restore").addEventListener("change", async (e) => {
   e.target.value = "";
   if (!f) return;
   try {
-    const count = await waiting("백업을 복원하고 있어요", () =>
-      restoreBackup(f),
-    );
+    const count = await waiting("복원하는 중이에요", () => restoreBackup(f));
     for (const a of await store.listAssets()) S.assets.set(a.id, a);
     await app.go("library");
     app.toast(`작업 ${count}개를 복원했어요`);
@@ -923,8 +920,10 @@ const actions = {
   },
   go: (v) => app.go(v),
   back: () => (S.focus >= 0 ? stage.closeCard() : app.go("home")),
-  use: () => choose(false),
-  tpl: (v) => home.deck.to(Number(v)),
+  use: (v) => {
+    S.tpl = Number(v);
+    return choose(false);
+  },
   "tour-next": () => guide.next(),
   "tour-skip": () => guide.skip(),
   "tour-replay": async () => {
@@ -942,7 +941,7 @@ const actions = {
   "add-photos": () => choose(true),
   "more-room": () => {
     app.edit((p) => (p.max = 24));
-    app.toast("이제 24장까지 담을 수 있어요", true);
+    app.toast("이제 24장까지 넣을 수 있어요", true);
   },
   menu: (v) => {
     S.menu = v;
@@ -951,7 +950,7 @@ const actions = {
   rename: async (id) => {
     app.shut();
     const p = await store.getProject(id),
-      name = await ask("작업 이름", "", {
+      name = await ask("이름 바꾸기", "", {
         input: p.title,
         cancel: true,
         confirm: "저장",
@@ -968,11 +967,11 @@ const actions = {
     const p = S.projects.find((q) => q.id === id);
     app.shut();
     if (
-      !(await ask(
-        `‘${p.title}’ 작업을 삭제할까요?`,
-        "꾸민 작업만 지워져요. 사진 원본은 그대로예요.",
-        { cancel: true, confirm: "삭제", danger: true },
-      ))
+      !(await ask(`‘${p.title}’ 삭제할까요?`, "원본 사진은 지워지지 않아요.", {
+        cancel: true,
+        confirm: "삭제",
+        danger: true,
+      }))
     )
       return;
     await store.deleteProject(id);
@@ -986,11 +985,22 @@ const actions = {
     if (S.p?.id === id) Object.assign(S, { p: null, dirty: false });
     await refresh();
     app.render();
-    app.toast("작업을 삭제했어요");
+    app.toast("삭제했어요");
   },
   /* choosing */
   "by-date": byDate,
-  system: () => $("#upload").click(),
+  system: () => {
+    if (S.sheet) app.shut();
+    $("#upload").click();
+  },
+  albums: () => {
+    app.open("albums");
+    return pick.readAlbums();
+  },
+  album: (id) => {
+    app.shut();
+    return pick.toAlbum(id);
+  },
   sample: () => {
     pick.samples();
     setTimeout(() => S.pick && guide.begin("pick"), 1800);
@@ -1092,7 +1102,7 @@ const actions = {
   theme: (v) => app.edit((p) => (p.theme = v)),
   "new-look": () => {
     app.edit((p) => (p.look = 2));
-    app.toast("새 카드로 바꿨어요", true);
+    app.toast("새 디자인으로 바꿨어요", true);
   },
   background: (v) => app.edit((p) => (p.background = v)),
   frame: (v) => app.edit((p) => scope(p).forEach((i) => (i.frame = v === "1"))),
@@ -1113,7 +1123,7 @@ const actions = {
           else i[field] = from[field];
       }),
     );
-    app.toast(`${S.p.items.length}장 모두에 적용했어요`, true);
+    app.toast(`${S.p.items.length}장에 모두 적용했어요`, true);
   },
   font: (v) => {
     app.edit((p) => (p.items[Math.max(0, S.focus)].font = v));
@@ -1176,7 +1186,7 @@ const actions = {
     }
   },
   backup: async () => {
-    const blob = await waiting("작업을 백업하고 있어요", backupAll),
+    const blob = await waiting("백업하는 중이에요", backupAll),
       name = `Stack-backup-${new Date().toISOString().slice(0, 10)}.json`;
     if (isNative()) await actions.shareBackup(blob, name);
     else {
@@ -1203,7 +1213,7 @@ const actions = {
 async function act(e) {
   const b = e.target.closest("[data-a]");
   if (!b || b.disabled) return;
-  if (pick.swallow || home.moved || pulled) return;
+  if (pick.swallow || pulled) return;
   const [, name, value] = b.dataset.a.match(/^([^:]+):?([\s\S]*)$/);
   if (S.busy && !["cancel", "shut", "kind"].includes(name)) return;
   try {
@@ -1220,7 +1230,6 @@ root.addEventListener(
   "pointerdown",
   () => {
     pick.listen();
-    home.listen();
   },
   true,
 );
@@ -1305,8 +1314,7 @@ document.addEventListener("keydown", (e) => {
     !S.tour
   ) {
     const k = e.key === "ArrowLeft" ? -1 : 1;
-    if (S.route === "home") home.deck.to(S.tpl + k);
-    else if (S.route === "browse" && pick.day())
+    if (S.route === "browse" && pick.day())
       S.pick.view === "flip" ? pick.go(pick.deck.at + k) : pick.stepDay(k);
   }
 });
@@ -1322,7 +1330,6 @@ root.addEventListener("pointerdown", (e) => {
   if (!zone || (drag && drag.id !== e.pointerId)) return;
   drag = { zone, el, id: e.pointerId, y: e.clientY, speed: new Speed() };
   if (zone === "pick") pick.down(e);
-  if (zone === "tpl") home.down(e);
   if (zone === "scrub") pick.scrub(e, el);
   if (zone === "sheet") drag.sheet = el.closest(".sheet");
 });
@@ -1330,7 +1337,6 @@ window.addEventListener("pointermove", (e) => {
   if (e.target?.dataset?.g === "stage") stage.moveTo(e, e.target);
   if (!drag || drag.id !== e.pointerId) return;
   if (drag.zone === "pick") pick.move(e);
-  if (drag.zone === "tpl") home.move(e);
   if (drag.zone === "scrub") pick.scrub(e, drag.el);
   if (drag.zone === "sheet") {
     const y = e.clientY - drag.y;
@@ -1348,7 +1354,7 @@ const release = (e) => {
   if (!d || d.id !== e.pointerId) return;
   drag = null;
   if (d.zone === "pick") pick.up(e);
-  if (d.zone === "tpl") home.up(e);
+  if (d.zone === "scrub") pick.scrubbed();
   if (d.zone !== "sheet" || !d.on) return;
   pulled = true;
   setTimeout(() => (pulled = false), 80);
@@ -1391,6 +1397,7 @@ function resize() {
         ? Math.max(0, Math.round(innerHeight - vv.height * vv.scale))
         : 0;
   S.size.kb = kb > 80 ? kb : 0;
+  document.documentElement.classList.toggle("typing", !!S.size.kb);
   document.documentElement.style.setProperty("--kb", S.size.kb + "px");
   if (S.size.kb) window.scrollTo(0, 0);
   app.render();

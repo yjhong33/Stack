@@ -62,6 +62,18 @@ const { open, photos, assert } = require("./helpers.cjs");
       page.touchscreen.tap(bars.x + (bars.width * (d - 0.5)) / 32, bars.y + 30);
   await onDay(20);
   assert.match(await day(), /20일/, "the graph stands for the whole month");
+  // A finger drawn along the graph passes every day under it.
+  const seen = [];
+  await touch("touchStart", [bars.x + (bars.width * 19.5) / 32, bars.y + 30]);
+  for (const d of [20.5, 21.5, 22.6, 23.5, 31.5]) {
+    await touch("touchMove", [bars.x + (bars.width * d) / 32, bars.y + 30]);
+    await page.waitForTimeout(40);
+    seen.push(await day());
+  }
+  assert.equal(new Set(seen).size, 3, "days follow the finger: " + seen);
+  await touch("touchMove", [bars.x + (bars.width * 19.5) / 32, bars.y + 30]);
+  await touch("touchEnd");
+  assert.match(await day(), /20일/);
   await tap("day-step:1");
   assert.match(await day(), /24일/);
   await tap("unfold");

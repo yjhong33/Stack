@@ -13,10 +13,10 @@ export const SCENES = [0, 2.6, 6.6, 12.1, 17.2].map((s) => s / RATE);
 export const END = 20.4 / RATE;
 export const LINES = [
   "",
-  "배치를 고르고",
-  "날짜를 넘겨 쏙 담고",
-  "마음껏 꾸미면",
-  "오늘이 한 장의 추억으로",
+  "템플릿을 고르고",
+  "날짜별로 사진을 담고",
+  "취향대로 꾸미면",
+  "오늘 하루가 한 장으로",
 ];
 /** Rises quickly, goes a little too far, settles. */
 const spring = (t, k = 7) =>
@@ -34,7 +34,7 @@ const PAPER = "#f8f4ea";
 const LAYOUTS = [
   ["stack", 0],
   ["grid", 0.95],
-  ["strip", 1.8],
+  ["cover", 1.8],
   ["scatter", 2.65],
 ];
 /* The fourth scene: card colours offered, and what is laid on the page. */
@@ -76,8 +76,8 @@ function cast(demo) {
   set = {
     base,
     bare,
-    cascade: { ...demo("cascade"), background: "#d9b9bf" },
-    cover: { ...demo("cover"), background: "#26382f" },
+    cascade: demo("cascade"),
+    cover: { ...demo("cover"), ratio: "9:16" },
     ghosts: base.items.map((_, i) => ({
       ...blank,
       id: "story-" + i,
@@ -117,7 +117,7 @@ function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
   c.shadowColor = "rgba(0,0,0,.3)";
   c.shadowBlur = s * 0.1;
   c.shadowOffsetY = s * 0.04;
-  c.fillStyle = "#292f35";
+  c.fillStyle = "#1c1c21";
   c.beginPath();
   c.roundRect(-s / 2, -h / 2, s, h, s * r);
   c.fill();
@@ -188,7 +188,7 @@ function framed(c, p, preview, x, y, w, angle, k, text = "", ink = 0) {
     c.beginPath();
     c.rect(-w / 2, h / 2, w * ink, foot);
     c.clip();
-    c.font = fontCSS("hand", w * 0.15);
+    c.font = fontCSS("caveat", w * 0.15);
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#39322b";
@@ -469,7 +469,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       pill = (x, y, hh, a) => {
         c.globalAlpha = a;
         c.beginPath();
-        c.roundRect(x - U * 0.021, y - hh / 2, U * 0.042, hh, U * 0.021);
+        c.roundRect(x - U * 0.021, y - hh / 2, U * 0.042, hh, U * 0.012);
         c.fillStyle = "rgba(255,255,255,.18)";
         c.fill();
         c.lineWidth = U * 0.0055;
@@ -482,12 +482,12 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       MONTH.forEach((v, i) => {
         const bh = U * (v ? 0.022 + 0.056 * Math.sqrt(v / 7) : 0.01);
         c.globalAlpha = (1 - open) * tray;
-        c.fillStyle = v ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.28)";
+        c.fillStyle = v ? "rgba(154,181,205,.8)" : "rgba(255,255,255,.22)";
         c.beginPath();
         c.roundRect(
-          left + (wide * (i + 0.5)) / 31 - U * 0.005,
+          left + (wide * (i + 0.5)) / 31 - U * 0.0035,
           line - bh,
-          U * 0.01,
+          U * 0.007,
           bh,
           U * 0.005,
         );
@@ -512,7 +512,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         c.fillStyle = j < full ? "#9ab5cd" : "rgba(255,255,255,.62)";
         c.fillRect(at(v) - U * 0.004, y - U * 0.014, U * 0.008, U * 0.028);
       });
-      c.fillStyle = "#b3bcc4";
+      c.fillStyle = "#a3a6b0";
       c.font = small(0.031, 500);
       for (const [v, name] of [
         [6, "오전 6시"],
@@ -541,13 +541,13 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
             c.save();
             c.translate(g * w * 0.7, -h * 0.04);
             c.rotate(g);
-            c.fillStyle = g < 0 ? "#3a434b" : "#525e69";
+            c.fillStyle = g < 0 ? "#2b2c32" : "#3a3b43";
             c.beginPath();
-            c.roundRect(-w / 2, -h / 2, w, h, w * 0.14);
+            c.roundRect(-w / 2, -h / 2, w, h, w * 0.07);
             c.fill();
             c.restore();
           }
-          photo(c, preview, v.item, q.base, 0, 0, w, 0, 0.14, h);
+          photo(c, preview, v.item, q.base, 0, 0, w, 0, 0.07, h);
           if (!v.plates) {
             // A chosen photo keeps its number, as in the app.
             const on = u > first + i * each,
@@ -565,11 +565,11 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
               c.fillText(i + 1, w / 2 - r * 1.5, -h / 2 + r * 1.55);
               c.lineWidth = w * 0.032;
               c.beginPath();
-              c.roundRect(-w / 2, -h / 2, w, h, w * 0.14);
+              c.roundRect(-w / 2, -h / 2, w, h, w * 0.07);
               c.stroke();
             }
           }
-          c.fillStyle = a < 0.5 ? "#f4f4f2" : "#b3bcc4";
+          c.fillStyle = a < 0.5 ? "#f4f4f2" : "#a3a6b0";
           c.font = small(a < 0.5 ? 0.04 : 0.034, a < 0.5 ? 700 : 600);
           c.fillText(v.name, 0, h / 2 + U * 0.04);
           c.restore();
@@ -617,7 +617,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         fy - Math.cos(lean) * s * 0.135 * e,
         s,
         lean,
-        mix(0.14, 0.004, e),
+        mix(0.07, 0.004, e),
         mix(h * 1.06, s, e),
       );
       if (f < 0.6)
@@ -653,7 +653,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   // The finished page: one print in a new colour, a new paper, a few stickers.
   const piece = (u) => ({
     ...q.base,
-    background: u >= 3.15 ? "#a9bfd0" : "",
+    background: u >= 3.15 ? "#d3a3a4" : q.base.background,
     items: items.map((item, i) => ({
       ...item,
       tint: i || u < 1.75 ? "" : TINTS[3],
@@ -684,7 +684,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       px = X - grow * 0.42,
       py = y + h * 0.43;
     if (wipe > 0 && wipe < 1) {
-      card(c, { ...now, background: "" }, preview, X, y, grow);
+      card(c, { ...now, background: q.base.background }, preview, X, y, grow);
       c.save();
       c.beginPath();
       c.arc(px, py, Math.hypot(grow, h) * 1.1 * smooth(wipe), 0, 7);
@@ -777,7 +777,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     w * (1 + 0.05 * Math.sin(clamp((u - 0.35) / 0.35, 0, 1) * Math.PI)),
     -0.025 * fan,
     shut,
-    "오늘",
+    "today",
     smooth((u - 0.95) / 0.55),
   );
   mark(u - 1.25);

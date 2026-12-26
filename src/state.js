@@ -41,4 +41,4 @@ export const S = {
   size: { w: 390, h: 844, land: false, kb: 0 },
 };
 export const app = {};
-export const MODAL = ["menu", "out", "wait"];
+export const MODAL = ["menu", "albums", "out", "wait"];

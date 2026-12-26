@@ -35,7 +35,10 @@ export const requestPhotoAccess = async () =>
   (await bridge.requestPhotos()).status;
 export const managePhotoAccess = () => bridge.managePhotos();
 export const openSettings = () => bridge.openSettings();
-export const listMonth = (month) => bridge.listPhotos({ month });
+export const listMonth = (month, album) =>
+  bridge.listPhotos({ month, album: album || "" });
+/** Favourites, own albums and shared albums, each with a count and a cover. */
+export const listAlbums = async () => (await bridge.listAlbums()).albums;
 export async function photoThumbnail(id, size) {
   const { data } = await bridge.photoThumbnail({ id, size });
   return data ? dataBlob(data, "image/jpeg") : null;

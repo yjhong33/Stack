@@ -76,7 +76,7 @@ const letters = await Promise.all(
 const digest = createHash("sha256")
   .update(await readFile("dist/app.js"))
   .update(await readFile("dist/app.css"))
-  .update(await readFile("assets/sample-sheet.png"))
+  .update(await readFile("assets/sample-sheet.jpg"))
   .update(Buffer.concat(letters))
   .update(await readFile("assets/icon.svg"))
   .digest("hex")
@@ -94,7 +94,7 @@ await writeFile(
 );
 await writeFile(
   "dist/sw.js",
-  `const CACHE=${JSON.stringify(cache)};const SHELL=['./','./index.html','./app.js','./app.css','./manifest.webmanifest','./assets/sample-sheet.png',${fonts.map((f) => `'./assets/fonts/${f}',`).join("")}'./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stack-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('./index.html'):Response.error())))});`,
+  `const CACHE=${JSON.stringify(cache)};const SHELL=['./','./index.html','./app.js','./app.css','./manifest.webmanifest','./assets/sample-sheet.jpg',${fonts.map((f) => `'./assets/fonts/${f}',`).join("")}'./assets/icon-192.png','./assets/icon-512.png','./assets/icon-maskable.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stack-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('./index.html'):Response.error())))});`,
 );
 await writeFile(
   "dist/_headers",
