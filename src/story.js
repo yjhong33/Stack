@@ -1,13 +1,14 @@
-import { clamp, place, createProject } from "./core.js";
+import { clamp, place, perScene, createProject } from "./core.js";
 import { drawScene } from "./render.js";
-import { fontCSS } from "./fonts.js";
-import { FONTS } from "./fonts.js";
+import { FONTS, fontCSS } from "./fonts.js";
 
-/* The opening story: how a piece is made, told in five short scenes. It is
+/* The opening story, told with paper prints from start to end. A print develops
+   and more fall on it; the same prints try the layouts; a day is picked; one is
+   written on and coloured; and the finished page becomes one print itself. It is
    drawn by the same code as real pieces, from the bundled example photos.
    scripts/intro-video.mjs saves the very same frames as a video file. */
-export const SCENES = [0, 2.1, 5.3, 10.9, 15.2];
-export const END = 17.8;
+export const SCENES = [0, 3.3, 7.3, 12.8, 17.9];
+export const END = 21.1;
 export const LINES = [
   "",
   "배치를 고르고",
@@ -26,7 +27,21 @@ const smooth = (t) => {
   return v * v * (3 - 2 * v);
 };
 const mix = (a, b, k) => a + (b - a) * k;
-const CUTS = [0, 0.36, 0.7, 1, 1.24, 1.42, 1.56, 1.68, 1.8];
+const PAPER = "#f8f4ea";
+/* The second scene's layouts, in the order they are tapped. */
+const LAYOUTS = [
+  ["stack", 0],
+  ["grid", 0.95],
+  ["strip", 1.8],
+  ["scatter", 2.65],
+];
+/* The fourth scene: card colours offered, and what is laid on the page. */
+const TINTS = [PAPER, "#fffdf8", "#ece2cf", "#e6d6ae", "#e8c3c8"];
+const LAID = [
+  ["e-tulip", 0.24, 0.86, 0.17, 0.15, 3.75],
+  ["e-camera", 0.25, 0.15, 0.93, -0.2, 3.95],
+  ["e-bow", 0.27, 0.5, 0.64, -0.12, 4.15],
+];
 /* The third scene's month, its days beside the 21st, and the day's photos. */
 const MONTH = [
   3, 2, 2, 0, 4, 0, 1, 3, 2, 0, 2, 5, 6, 7, 3, 2, 2, 0, 0, 4, 6, 3, 0, 4, 0, 0,
@@ -53,12 +68,14 @@ function cast(demo) {
   if (set) return set;
   const base = demo("scatter");
   if (!base) return null;
-  const blank = createProject([{ id: "" }]).items[0];
+  const blank = createProject([{ id: "" }]).items[0],
+    // Writing comes in the fourth scene; until then the prints are bare.
+    bare = base.items.map((i) => ({ ...i, caption: "" }));
   set = {
     base,
-    cascade: demo("cascade"),
-    four: demo("four"),
-    cover: demo("cover"),
+    bare,
+    cascade: { ...demo("cascade"), background: "#d9b9bf" },
+    cover: { ...demo("cover"), background: "#26382f" },
     ghosts: base.items.map((_, i) => ({
       ...blank,
       id: "story-" + i,
@@ -66,6 +83,12 @@ function cast(demo) {
     })),
   };
   return set;
+}
+/** Pages are drawn at one size and scaled, so a growing page stays smooth. */
+let sheet = 400;
+function page(c, p, w, preview, opts) {
+  c.scale(w / sheet, w / sheet);
+  drawScene(c, p, sheet, (sheet * 16) / 9, preview, opts);
 }
 function card(c, p, preview, x, y, w, angle = 0, opts) {
   const h = (w * 16) / 9;
@@ -82,7 +105,7 @@ function card(c, p, preview, x, y, w, angle = 0, opts) {
   c.shadowColor = "transparent";
   c.clip();
   c.translate(-w / 2, -h / 2);
-  drawScene(c, p, w, h, preview, opts);
+  page(c, p, w, preview, opts);
   c.restore();
 }
 function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
@@ -103,6 +126,102 @@ function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
   preview.photo(c, p, item, side);
   c.restore();
 }
+/** One print. `ink` writes its words from left to right, `milk` hides a photo
+    that has not developed yet. `px` keeps one drawing while the size moves. */
+function print(
+  c,
+  preview,
+  p,
+  item,
+  x,
+  y,
+  w,
+  angle,
+  { ink = 1, milk = 0, px = w } = {},
+) {
+  const h = w * 1.24,
+    draw = (v) => {
+      const t = preview.tile(p, v, px, {
+          strip: false,
+          number: 1,
+          shade: true,
+        }),
+        e = (t.edge || 0) * w;
+      c.drawImage(t, -w / 2 - e, -h / 2 - e, w + 2 * e, h + 2 * e);
+    };
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  draw({ ...item, caption: "" });
+  if (ink > 0 && item.caption) {
+    c.save();
+    c.beginPath();
+    c.rect(-w * 0.49, -h / 2 + w * 0.95, w * 0.98 * ink, w * 0.28);
+    c.clip();
+    draw(item);
+    c.restore();
+  }
+  if (milk > 0) {
+    c.globalAlpha *= milk;
+    c.fillStyle = "#cfc9b8";
+    c.fillRect(-w * 0.446, -h / 2 + w * 0.054, w * 0.892, w * 0.892);
+  }
+  c.restore();
+}
+/** A finished page set in a print of its own. `k` closes the paper around it. */
+function framed(c, p, preview, x, y, w, angle, k, text = "", ink = 0) {
+  const h = (w * 16) / 9,
+    side = w * 0.075 * k,
+    foot = w * 0.33 * k;
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.shadowColor = "rgba(0,0,0,.42)";
+  c.shadowBlur = w * 0.1;
+  c.shadowOffsetY = w * 0.04;
+  c.fillStyle = PAPER;
+  c.beginPath();
+  c.roundRect(
+    -w / 2 - side,
+    -h / 2 - side,
+    w + 2 * side,
+    h + side + foot,
+    w * mix(0.055, 0.012, k),
+  );
+  c.fill();
+  c.shadowColor = "transparent";
+  c.save();
+  c.beginPath();
+  c.roundRect(-w / 2, -h / 2, w, h, w * mix(0.055, 0.008, k));
+  c.clip();
+  c.translate(-w / 2, -h / 2);
+  page(c, p, w, preview);
+  c.restore();
+  if (ink > 0) {
+    c.beginPath();
+    c.rect(-w / 2, h / 2, w * ink, foot);
+    c.clip();
+    c.font = fontCSS("hand", w * 0.15);
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#39322b";
+    c.fillText(text, 0, h / 2 + foot * 0.5);
+  }
+  c.restore();
+}
+/** Where a layout puts its prints, as shares of the page. */
+const spots = (p) => {
+  const n = Math.min(perScene(p), p.items.length);
+  return new Map(
+    p.items.slice(0, n).map((item, i) => {
+      const g = place(p, 900, 1600, n, i);
+      return [
+        item.id,
+        { x: g.x / 900, y: g.y / 1600, w: g.w / 900, angle: g.angle },
+      ];
+    }),
+  );
+};
 function finger(c, x, y, r, a, press = 1) {
   if (a <= 0) return;
   c.save();
@@ -119,11 +238,17 @@ function finger(c, x, y, r, a, press = 1) {
   c.stroke();
   c.restore();
 }
-function words(c, text, x, y, px, t, font) {
+/** A finger that comes down at `at`, presses and leaves. */
+function tapAt(c, u, at, x, y, r) {
+  const f = (u - at + 0.22) / 0.5,
+    v = Math.sin(clamp(f, 0, 1) * Math.PI);
+  if (f > 0 && f < 1) finger(c, x, y, r, v * 1.6, 1.15 - 0.4 * v);
+}
+function words(c, text, x, y, px, t, font, a = 1, rise = 0.7) {
   if (t <= 0) return;
   c.save();
-  c.globalAlpha = smooth(t * 3);
-  c.translate(x, y + (1 - spring(t)) * px * 0.7);
+  c.globalAlpha = a * smooth(t * 3);
+  c.translate(x, y + (1 - spring(t)) * px * rise);
   c.font = font;
   c.textAlign = "center";
   c.textBaseline = "middle";
@@ -145,114 +270,196 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   c.fillRect(0, 0, W, H);
   c.globalAlpha = 1;
   const items = q.base.items,
-    big = Math.min(U * 0.68, room * 0.4),
-    cy = room * 0.43,
-    ui = `700 ${U * 0.074}px ${FONTS.clean.family}, sans-serif`;
+    PW = Math.min(U * 0.55, room * 0.31), // the page, with room for a tray
+    PH = (PW * 16) / 9,
+    PY = room * 0.355,
+    tip = U * 0.052,
+    ui = `700 ${U * 0.074}px ${FONTS.clean.family}, sans-serif`,
+    pile = { ...q.base, items: q.bare, motion: "stack" },
+    mark = (t, a) =>
+      words(
+        c,
+        "Stack",
+        X,
+        room * 0.8,
+        U * 0.22,
+        t,
+        fontCSS("tail", U * 0.22),
+        a,
+        0.15,
+      );
+  sheet = Math.round(PW * 1.16);
   if (n === 0) {
-    if (u < 1.8) {
-      const at = CUTS.filter((v) => v <= u).length - 1,
-        side = Math.max(W, H) * (1.02 + 0.05 * (u - CUTS[at]));
-      c.translate((W - side) / 2, (H - side) / 2);
-      preview.photo(c, q.base, items[[0, 2, 3, 1][at % 4]], side);
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.fillStyle = "rgba(12,14,16,.34)";
-      c.fillRect(0, 0, W, H);
-      c.font = fontCSS("tail", U * 0.27);
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillStyle = "#fffaf2";
-      c.fillText("Stack", X, room * 0.47);
-    } else
-      photo(
+    // A print rises, its photo develops, and the others fall on top of it.
+    const near = mix(1.62, 1.38, smooth((u - 1.55) / 0.7)),
+      come = spring(u + 0.12, 5.5);
+    q.bare.forEach((item, i) => {
+      const g = place(pile, PW, PH, 6, i),
+        f = i ? (u - 1.6 - (i - 1) * 0.17) / 0.34 : 1;
+      if (f <= 0) return;
+      const e = 1 - Math.pow(1 - clamp(f, 0, 1), 3),
+        from = i % 2 ? 1 : -1;
+      print(
         c,
         preview,
-        items[0],
-        q.base,
-        X,
-        cy,
-        mix(Math.max(W, H), big, smooth((u - 1.8) / 0.3)),
+        pile,
+        item,
+        X + (g.x - PW / 2) * near + from * (1 - e) * W * 0.75,
+        PY * 1.06 +
+          (g.y - PH / 2) * near +
+          (i ? (1 - e) * -room * 0.16 : (1 - come) * room * 0.5),
+        g.w * near * (1 + (1 - e) * 0.25),
+        g.angle + from * (1 - e) * 0.5 + (i ? 0 : (1 - come) * 0.3),
+        {
+          milk: i ? 0 : 1 - smooth((u - 0.35) / 1.15),
+          px: Math.round(g.w * 1.62),
+        },
       );
+    });
+    mark(u - 1.95);
     return;
   }
   words(
     c,
     LINES[n],
     X,
-    room * (n === 4 ? 0.9 : 0.875),
+    room * (n === 4 ? 0.915 : 0.885),
     U * 0.074,
-    u - 0.12,
+    u - (n === 1 ? 0.32 : 0.12),
     ui,
   );
   if (n === 1) {
-    // Swipe: Midback, City Lights, then Sunset Blvd comes to rest and is chosen.
-    const list = [q.cover, q.cascade, q.base, q.four],
-      pos = spring(u - 0.75, 6) + spring(u - 1.65, 6),
-      pick = smooth((u - 2.6) / 0.5),
-      come = spring(u, 6);
-    list
-      .map((p, i) => [p, i - pos])
-      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
-      .forEach(([p, o]) => {
-        const a = Math.min(2, Math.abs(o));
-        if (Math.abs(o) > 1.9) return;
-        c.globalAlpha = a > 0.5 ? 1 - pick : 1;
-        card(
+    // A page slides under the pile, and each tapped layout moves the prints.
+    if (u < 0.25) mark(9, 1 - u / 0.25);
+    const at = LAYOUTS.findLastIndex(([, s]) => u >= s),
+      of = (i) => ({ ...pile, motion: LAYOUTS[i][0] }),
+      p = of(at),
+      near = mix(1.38, 1, smooth(u / 0.5)),
+      y = mix(PY * 1.06, PY, smooth(u / 0.5)),
+      page = smooth((u - 0.08) / 0.4),
+      go = at ? spring(u - LAYOUTS[at][1], 7) : 1;
+    if (page < 1) {
+      const w = PW * mix(0.8, 1, page),
+        h = (w * 16) / 9;
+      c.save();
+      c.globalAlpha = page;
+      c.beginPath();
+      c.roundRect(X - w / 2, y - h / 2, w, h, w * 0.055);
+      c.clip();
+      c.drawImage(preview.ground(pile, PW, PH), X - w / 2, y - h / 2, w, h);
+      c.restore();
+      q.bare.forEach((item, i) => {
+        const g = place(pile, PW, PH, 6, i);
+        print(
           c,
-          p,
           preview,
-          X + o * big * 0.96 * (1 + pick),
-          cy + a * a * U * 0.02 + (1 - come) * room * 0.3,
-          big * (1 - a * 0.12) * (1 + (a < 0.5 ? pick * 0.05 : 0)),
-          clamp(o, -2, 2) * 0.09,
+          pile,
+          item,
+          X + (g.x - PW / 2) * near,
+          y + (g.y - PH / 2) * near,
+          g.w * near,
+          g.angle,
+          { px: Math.round(g.w * 1.62) },
         );
       });
-    c.globalAlpha = 1;
-    for (const s of [0.62, 1.52]) {
-      const k = (u - s) / 0.55;
-      if (k > 0 && k < 1)
-        finger(
-          c,
-          X + mix(U * 0.24, -U * 0.24, smooth(k)),
-          cy + big * 0.5,
-          U * 0.055,
-          Math.sin(k * Math.PI) * 1.6,
-        );
-    }
-    const k = (u - 2.35) / 0.45;
-    if (k > 0 && k < 1)
-      finger(
+    } else {
+      const before = at ? spots(of(at - 1)) : null;
+      card(
         c,
+        p,
+        preview,
         X,
-        cy,
-        U * 0.055,
-        Math.sin(k * Math.PI) * 1.6,
-        1.15 - 0.4 * Math.sin(k * Math.PI),
+        y,
+        PW,
+        0,
+        before ? { glide: { from: before, k: go } } : undefined,
       );
+      // Prints the new layout has no room for lift off the page.
+      if (before && go < 0.98) {
+        const now = spots(p);
+        q.bare.forEach((item) => {
+          const b = before.get(item.id);
+          if (!b || now.has(item.id)) return;
+          c.save();
+          c.globalAlpha = clamp(1 - go * 1.6, 0, 1);
+          print(
+            c,
+            preview,
+            pile,
+            item,
+            X + (b.x - 0.5) * PW,
+            y + (b.y - 0.5) * PH - go * PH * 0.06,
+            b.w * PW,
+            b.angle,
+            { px: Math.round(b.w * PW) },
+          );
+          c.restore();
+        });
+      }
+    }
+    const tw = U * 0.125,
+      th = (tw * 16) / 9,
+      ty = room * 0.742,
+      tx = (i) => X + (i - 1.5) * U * 0.19,
+      tray = spring(u - 0.3, 7);
+    if (u > 0.3) {
+      c.save();
+      c.globalAlpha = smooth((u - 0.3) / 0.25);
+      c.translate(0, (1 - tray) * room * 0.05);
+      const slide = at ? mix(tx(at - 1), tx(at), go) : tx(0),
+        gap = U * 0.016;
+      LAYOUTS.forEach((_, i) => {
+        c.save();
+        c.beginPath();
+        c.roundRect(tx(i) - tw / 2, ty - th / 2, tw, th, tw * 0.14);
+        c.clip();
+        c.translate(tx(i) - tw / 2, ty - th / 2);
+        if (u > 0.55) drawScene(c, of(i), tw, th, preview);
+        else c.drawImage(preview.ground(pile, tw, th), 0, 0);
+        c.restore();
+      });
+      c.strokeStyle = "#9ab5cd";
+      c.lineWidth = U * 0.008;
+      c.beginPath();
+      c.roundRect(
+        slide - tw / 2 - gap,
+        ty - th / 2 - gap,
+        tw + 2 * gap,
+        th + 2 * gap,
+        tw * 0.14 + gap,
+      );
+      c.stroke();
+      c.restore();
+    }
+    LAYOUTS.forEach(([, s], i) => i && tapAt(c, u, s, tx(i), ty, tip));
     return;
   }
   if (n === 2) {
-    // The picker as it is: the piece on top, a fan of days over the month's
+    // The page empties. The picker as it is: the piece on top, a fan of days over the month's
     // bars. A day opens into its photos over the hours, and they are thrown in.
     // Then the row drops away and the piece comes forward.
     const k = spring(u, 6) * (1 - spring(u - 4.9, 6)),
-      dock = mix(big * 1.05, U * 0.44, k),
-      dy = mix(cy, room * 0.262, k),
+      dock = mix(PW, U * 0.44, k),
+      dy = mix(PY, room * 0.262, k),
       dh = (dock * 16) / 9,
-      down = (1 - k) * room * 0.6,
+      down = (1 - k) * room * 0.06,
+      tray = smooth((u - 0.15) / 0.35) * (1 - smooth((u - 4.85) / 0.25)),
       first = 1.95,
       each = 0.46,
       lands = (i) => first + i * each + 0.42,
       full = items.filter((_, i) => u > lands(i)).length,
       p = {
         ...q.base,
-        items: items.map((item, i) => (i < full ? item : q.ghosts[i])),
+        items: q.bare.map((item, i) =>
+          i < full || u < 0.08 + i * 0.06 ? item : q.ghosts[i],
+        ),
       },
       w = U * 0.25,
       h = w / 0.76,
       ry = room * 0.618 + down,
       line = room * 0.822 + down,
       open = smooth((u - 1.45) / 0.35),
-      shown = open * (1 - smooth((u - 4.85) / 0.25)),
+      shown = open * tray,
       day = spring(u - 0.7, 8),
       pos = items
         .slice(1)
@@ -261,7 +468,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         `${weight} ${U * px}px ${FONTS.clean.family}, sans-serif`;
     card(c, p, preview, X, dy, dock);
     const next = place(q.base, dock, dh, 6, full);
-    if (full < 6 && k > 0.5) {
+    if (full < 6 && k > 0.5 && u > 0.5) {
       c.save();
       c.globalAlpha = smooth((k - 0.5) * 2);
       c.translate(X - dock / 2 + next.x, dy - dh / 2 + next.y);
@@ -293,7 +500,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     if (open < 1) {
       MONTH.forEach((v, i) => {
         const bh = U * (v ? 0.022 + 0.056 * Math.sqrt(v / 7) : 0.01);
-        c.globalAlpha = 1 - open;
+        c.globalAlpha = (1 - open) * tray;
         c.fillStyle = v ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.28)";
         c.beginPath();
         c.roundRect(
@@ -309,7 +516,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         left + (wide * (mix(19, 20, day) + 0.5)) / 31,
         line - U * 0.042,
         U * 0.115,
-        1 - open,
+        (1 - open) * tray,
       );
     }
     if (shown > 0) {
@@ -390,7 +597,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       DAYS.map(([name, i]) => ({ name, item: items[i], plates: true })),
       1 + day,
       1 + open * 0.5,
-      1 - open,
+      (1 - open) * tray,
     );
     fan(
       items.map((item, i) => ({ name: TIMES[i][0], item })),
@@ -405,17 +612,31 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       const g = place(q.base, dock, dh, 6, i),
         e = smooth(f),
         rise = 1 - Math.pow(1 - f, 1.8),
-        s = mix(w * 1.06, g.w * 0.92, e);
+        s = mix(w * 1.06, g.w * 0.89, e),
+        fx = mix(X, X - dock / 2 + g.x, e),
+        fy = mix(ry, dy - dh / 2 + g.y, rise),
+        lean = mix(0, g.angle, e);
+      // The photo becomes a print on its way to the page.
+      c.save();
+      c.globalAlpha = smooth((f - 0.12) * 2.6);
+      c.translate(fx, fy);
+      c.rotate(lean);
+      c.shadowColor = "rgba(0,0,0,.34)";
+      c.shadowBlur = s * 0.12;
+      c.shadowOffsetY = s * 0.05;
+      c.fillStyle = PAPER;
+      c.fillRect(-s * 0.562, -s * 0.697, s * 1.124, s * 1.394);
+      c.restore();
       photo(
         c,
         preview,
         item,
         q.base,
-        mix(X, X - dock / 2 + g.x, e),
-        mix(ry, dy - dh / 2 + g.y - g.w * 0.05, rise),
+        fx + Math.sin(lean) * s * 0.135 * e,
+        fy - Math.cos(lean) * s * 0.135 * e,
         s,
-        mix(0, g.angle, e),
-        mix(0.14, 0.02, e),
+        lean,
+        mix(0.14, 0.004, e),
         mix(h * 1.06, s, e),
       );
       if (f < 0.6)
@@ -448,92 +669,135 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       );
     return;
   }
+  // The finished page: one print in a new colour, a new paper, a few stickers.
+  const piece = (u) => ({
+    ...q.base,
+    background: u >= 3.15 ? "#a9bfd0" : "",
+    items: items.map((item, i) => ({
+      ...item,
+      tint: i || u < 1.75 ? "" : TINTS[3],
+      caption: u < 2.45 + i * 0.09 ? "" : item.caption,
+    })),
+    stickers: LAID.filter((v) => u > v[5]).map(
+      ([kind, size, x, y, rotation, at]) => ({
+        id: kind,
+        kind,
+        size: Math.max(0.02, size * spring(u - at, 9)),
+        x,
+        y,
+        rotation,
+        color: "#342e29",
+      }),
+    ),
+  });
   if (n === 3) {
-    // Tap the page for a new colour, tint the cards, drop stickers on.
-    const k = spring(u, 6),
-      w = mix(big * 1.05, big * 1.1, k),
-      y = cy,
-      h = (w * 16) / 9,
-      steps = [
-        { at: 0, set: {} },
-        { at: 0.8, set: { background: "#a9bfd0" } },
-        { at: 1.5, set: { background: "#26382f" } },
-        { at: 2.25, set: { background: "#26382f", tint: "#e6d6ae" } },
-      ],
-      add = [
-        ["e-tulip", 0.24, 0.85, 0.2, 0.15, 2.7],
-        ["e-camera", 0.26, 0.14, 0.93, -0.2, 3],
-        ["e-bow", 0.3, 0.5, 0.63, -0.12, 3.3],
-      ].filter((v) => u > v[5]),
-      stickers = [
-        ...(q.base.stickers || []),
-        ...add.map(([kind, size, x, yy, rotation, at]) => ({
-          id: kind,
-          kind,
-          size: Math.max(0.02, size * spring(u - at, 9)),
-          x,
-          y: yy,
-          rotation,
-          color: "#342e29",
-        })),
-      ],
-      at = steps.findLastIndex((v) => u >= v.at),
-      now = { ...q.base, ...steps[at].set, stickers },
-      grow = (u - steps[at].at) / 0.55;
-    if (at && grow < 1) {
-      card(c, { ...q.base, ...steps[at - 1].set, stickers }, preview, X, y, w);
+    // Open one print, write on it, colour it, put it back. Then the page.
+    const open = spring(u - 0.15, 6.5) * (1 - spring(u - 2.2, 6.5)),
+      busy = u > 0.15 && u < 3.1,
+      grow = mix(PW, PW * 1.16, smooth((u - 2.3) / 0.5)),
+      y = mix(PY, room * 0.42, smooth((u - 2.3) / 0.5)),
+      h = (grow * 16) / 9,
+      now = piece(u),
+      opts = { skip: busy ? 0 : -1 },
+      wipe = (u - 3.15) / 0.6,
+      px = X - grow * 0.42,
+      py = y + h * 0.43;
+    if (wipe > 0 && wipe < 1) {
+      card(c, { ...now, background: "" }, preview, X, y, grow);
       c.save();
       c.beginPath();
-      c.arc(
-        X - w * 0.42,
-        y + h * 0.36,
-        Math.hypot(w, h) * 1.15 * smooth(grow),
-        0,
-        7,
-      );
+      c.arc(px, py, Math.hypot(grow, h) * 1.1 * smooth(wipe), 0, 7);
       c.clip();
-      card(c, now, preview, X, y, w);
+      card(c, now, preview, X, y, grow);
       c.restore();
-    } else card(c, now, preview, X, y, w);
-    for (const s of [0.8, 1.5]) {
-      const f = (u - s + 0.2) / 0.5;
-      if (f > 0 && f < 1)
-        finger(
+    } else card(c, now, preview, X, y, grow, 0, opts);
+    if (busy) {
+      const g = place(q.base, grow, h, 6, 0),
+        big = U * 0.64,
+        dim = clamp(open, 0, 1);
+      c.save();
+      c.globalAlpha = dim * 0.78;
+      c.fillStyle = "#151719";
+      c.fillRect(0, 0, W, room * 0.835);
+      c.restore();
+      const one = (tint, ink) =>
+        print(
           c,
-          X - w * 0.42,
-          y + h * 0.36,
-          U * 0.05,
-          Math.sin(f * Math.PI) * 1.6,
-          1.15 - 0.4 * Math.sin(f * Math.PI),
+          preview,
+          q.base,
+          { ...items[0], tint },
+          mix(X - grow / 2 + g.x, X, open),
+          mix(y - h / 2 + g.y, room * 0.345, open),
+          mix(g.w, big, open),
+          mix(g.angle, -0.02, open),
+          { ink, px: Math.round(big) },
         );
+      const ink = smooth((u - 0.75) / 0.75),
+        dye = smooth((u - 1.75) / 0.3);
+      if (dye < 1) one("", ink);
+      if (dye > 0) {
+        c.save();
+        c.globalAlpha = dye;
+        one(TINTS[3], ink);
+        c.restore();
+      }
+      /* the card colours, as in the app */
+      const row = smooth((u - 0.45) / 0.3) * (1 - smooth((u - 2.15) / 0.2)),
+        r = U * 0.042,
+        sy = room * 0.725,
+        sx = (i) => X + (i - 2) * U * 0.135;
+      if (row > 0) {
+        c.save();
+        c.globalAlpha = row;
+        TINTS.forEach((v, i) => {
+          c.fillStyle = v;
+          c.beginPath();
+          c.arc(sx(i), sy, r, 0, 7);
+          c.fill();
+        });
+        c.strokeStyle = "#9ab5cd";
+        c.lineWidth = U * 0.008;
+        c.beginPath();
+        c.arc(mix(sx(0), sx(3), spring(u - 1.75, 9)), sy, r * 1.34, 0, 7);
+        c.stroke();
+        c.restore();
+        tapAt(c, u, 1.75, sx(3), sy, tip);
+      }
     }
+    tapAt(c, u, 3.15, px, py, tip);
     return;
   }
-  // Three finished pieces open like a hand of cards.
-  const open = spring(u - 0.1, 5.5),
-    w = Math.min(U * 0.56, room * 0.34),
-    y = room * 0.38;
+  // The page is framed as one print and laid on two others.
+  const shut = smooth(u / 0.4),
+    fan = spring(u - 0.5, 5.5),
+    w = mix(PW * 1.16, Math.min(U * 0.43, room * 0.25), smooth(u / 0.55)),
+    y = mix(room * 0.42, room * 0.345, smooth(u / 0.55));
   for (const [p, a] of [
     [q.cascade, -1],
-    [q.four, 1],
-    [q.base, 0],
+    [q.cover, 1],
   ])
-    card(
-      c,
-      p,
-      preview,
-      X + a * open * w * 0.52,
-      y + Math.abs(a) * open * w * 0.09,
-      mix(big * 1.1, w, open) * (1 - Math.abs(a) * 0.1),
-      a * open * 0.17,
-    );
-  words(
+    if (u > 0.5)
+      framed(
+        c,
+        p,
+        preview,
+        X + a * fan * w * 0.36,
+        y + fan * w * 0.05,
+        w * 0.94,
+        a * fan * 0.2,
+        1,
+      );
+  framed(
     c,
-    "Stack",
+    piece(9),
+    preview,
     X,
-    room * 0.795,
-    U * 0.2,
-    u - 0.45,
-    fontCSS("tail", U * 0.2),
+    y,
+    w * (1 + 0.05 * Math.sin(clamp((u - 0.35) / 0.35, 0, 1) * Math.PI)),
+    -0.025 * fan,
+    shut,
+    "오늘",
+    smooth((u - 0.95) / 0.55),
   );
+  mark(u - 1.25);
 }

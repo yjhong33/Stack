@@ -86,9 +86,9 @@ function drawPhoto(c, item, source, x, y, w, h = w, radius = 0) {
   else c.rect(x, y, w, h);
   c.clip();
   if (item.ghost) {
-    c.fillStyle = "rgba(128,116,152,.3)";
+    c.fillStyle = "rgba(128,122,112,.3)";
     c.fillRect(x, y, w, h);
-    c.strokeStyle = "rgba(158,146,184,.95)";
+    c.strokeStyle = "rgba(134,126,114,.95)";
     c.lineWidth = w * 0.018;
     c.lineCap = "round";
     c.beginPath();
