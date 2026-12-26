@@ -1699,6 +1699,12 @@ img:not([src]) {
 .groups .i-share {
   --tile: #3b7fd9;
 }
+.groups .i-mail {
+  --tile: #3f8f57;
+}
+.copy a {
+  color: var(--accent);
+}
 .groups span {
   flex: 1;
 }

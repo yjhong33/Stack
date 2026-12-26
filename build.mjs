@@ -27,7 +27,7 @@ await writeFile(
   JSON.stringify(
     {
       id: "./",
-      name: "Stack — 작은 순간을, 한 편으로",
+      name: "Stack - 오늘의 순간을 한 장에",
       short_name: "Stack",
       lang: "ko",
       start_url: "./",

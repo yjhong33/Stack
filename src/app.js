@@ -41,7 +41,7 @@ import * as home from "./home.js";
 import * as guide from "./guide.js";
 import { calm, Speed } from "./motion.js";
 import { patch } from "./patch.js";
-import { screen, esc, today } from "./screens.js";
+import { screen, esc, today, MAIL } from "./screens.js";
 
 const $ = (s) => document.querySelector(s),
   root = $("#app"),
@@ -1031,6 +1031,7 @@ const actions = {
     S.access = await native.photoAccess();
     await pick.reload();
   },
+  mail: () => (location.href = `mailto:${MAIL}?subject=Stack%20문의`),
   "open-settings": () => native.openSettings(),
   unpeek: () => pick.unpeek(),
   "peek-pick": async () => {

@@ -26,7 +26,7 @@ export const TEMPLATES = [
   {
     id: "single",
     from: 2,
-    name: "폴라로이드",
+    name: "필름 카드",
     line: "한 장만 담아도 충분해요",
     max: 1,
     set: {
