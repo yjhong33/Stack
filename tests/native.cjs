@@ -95,17 +95,17 @@ const { open, photos, assert } = require("./helpers.cjs");
   });
   await page.waitForSelector(".arc");
   await tap("view:grid");
-  assert.match(await page.locator(".day h2").last().innerText(), /12월 24일/);
+  assert.match(await page.locator(".day h2").last().innerText(), /24일/);
   await page.waitForFunction(() =>
     [...document.querySelectorAll(".cell img")].every((i) => i.naturalWidth),
   );
   await page.locator(".cell").nth(1).click();
-  await tap("month-step:-1");
+  await page.locator('[data-i="month"]').fill("2026-11");
   // November is empty and points to the nearest month with photos.
   await page.waitForSelector('[data-a="month:2026-10"]');
   await page.screenshot({ path: "review/native-empty.png" });
   await tap("month:2026-10");
-  assert.match(await page.locator(".day h2").innerText(), /10월 3일/);
+  assert.match(await page.locator(".day h2").innerText(), /3일/);
   await page.locator(".cell").first().click();
   assert.ok(
     !(await calls()).includes("loadPhoto"),

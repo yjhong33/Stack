@@ -173,36 +173,66 @@ function dock() {
           })
           .join("")
       : "";
-  const left = max - n;
-  return `<div class="dock"><div class="draft"><canvas data-t="draft" class="fill" role="img" aria-label="${esc(name)}에 사진 ${n}장을 담았어요"></canvas>${spots}</div><div class="dock-text"><h2 class="name">${esc(name)}</h2><p class="count" aria-live="polite"><b>${n}</b><span>/ ${max}장</span></p><p class="sub">${
-    !k.days.length
-      ? "사진을 먼저 가져와요"
-      : !n
-        ? "사진을 위로 밀어 올려 보세요"
-        : left
-          ? `${left}장 더 담을 수 있어요`
-          : "꽉 찼어요. 누르면 빠져요"
-  }</p></div></div>`;
+  return `<div class="dock"><div class="draft"><canvas data-t="draft" class="fill" role="img" aria-label="${esc(name)}에 사진 ${n}장을 담았어요"></canvas>${spots}</div></div>`;
 }
+/** Under the cards: a bar for every day of the month, or the hours of a day. */
 function bars() {
   const k = S.pick,
-    open = k.open && k.view === "flip",
-    list = open ? pick.day().ids : k.days;
-  if (list.length < 2) return "";
-  const max = Math.max(...k.days.map((d) => d.ids.length)),
-    at = open ? k.at : Math.max(0, k.day),
-    cur = open
-      ? `${pick.clock(k.entries.get(list[at])?.time)}, ${list.length}장 중 ${at + 1}번째`
-      : `${dayName(list[at].key)} ${list[at].ids.length}장`;
-  return `<div class="bars ${list.length > 11 ? "many" : ""}" data-g="scrub" role="slider" tabindex="0" aria-label="${open ? "찍은 시각" : "날짜별 사진 수"}" aria-valuemin="1" aria-valuemax="${list.length}" aria-valuenow="${at + 1}" aria-valuetext="${cur}" style="--n:${list.length}">${list
-    .map((d, i) => {
-      const has = open
-          ? k.picked.includes(d)
-          : d.ids.some((id) => k.picked.includes(id)),
-        h = open ? 0.42 : 0.2 + 0.8 * Math.sqrt(d.ids.length / max);
-      return `<i class="${has ? "has" : ""} ${i === at ? "on" : ""}" style="--h:${h.toFixed(2)}">${open ? "" : `<em>${d.key ? Number(d.key.slice(8)) : "·"}</em>`}</i>`;
-    })
-    .join("")}<span class="lens" data-live="1"></span></div>`;
+    d = pick.day(),
+    at = pick.slots(),
+    lens = '<span class="lens" data-live="1"></span>',
+    slider = (cls, name, n, now, inner) =>
+      `<div class="${cls}" data-g="scrub" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="1" aria-valuemax="${at.length}" aria-valuenow="${n + 1}" aria-valuetext="${now}">${inner}${lens}</div>`,
+    left = (x) => `left:${(x * 100).toFixed(2)}%`;
+  if (!k.open) {
+    const n = pick.monthDays(k.month),
+      max = Math.max(...k.days.map((q) => q.ids.length)),
+      empty = Array.from({ length: n }, (_, i) => i + 1)
+        .filter((i) => !k.days.some((q) => Number(q.key.slice(8, 10)) === i))
+        .map((i) => {
+          const all = n + (k.days.some((q) => !q.key) ? 1 : 0);
+          return `<i class="none" style="${left((i - 0.5) / all)}"></i>`;
+        })
+        .join("");
+    return slider(
+      "bars",
+      "날짜별 사진 수",
+      Math.max(0, k.day),
+      `${dayName(d.key)} ${d.ids.length}장`,
+      empty +
+        k.days
+          .map(
+            (q, i) =>
+              `<i class="${q.ids.some((id) => k.picked.includes(id)) ? "has" : ""}" style="${left(at[i])};--h:${(0.3 + 0.7 * Math.sqrt(q.ids.length / max)).toFixed(2)}"></i>`,
+          )
+          .join(""),
+    );
+  }
+  const timed = d.ids.every((id) => k.entries.get(id)?.time);
+  return `${k.sample ? "" : btn("fold", icon("back", 20) + "날짜", "fold glass", 'aria-label="날짜 고르기로 돌아가기"')}${slider(
+    "hours",
+    timed ? "찍은 시각" : "사진 차례",
+    k.at,
+    `${timed ? pick.clock(k.entries.get(d.ids[k.at])?.time) + ", " : ""}${d.ids.length}장 중 ${k.at + 1}번째`,
+    d.ids
+      .map(
+        (id, i) =>
+          `<i class="${k.picked.includes(id) ? "has" : ""}" style="${left(at[i])}"></i>`,
+      )
+      .join("") +
+      (timed
+        ? [
+            [6, "오전 6시"],
+            [12, "낮 12시"],
+            [18, "오후 6시"],
+          ]
+            .map(
+              ([h, t]) =>
+                `<em style="${left(0.02 + (0.96 * h) / 24)}">${t}</em>`,
+            )
+            .join("")
+        : ""),
+  )}`;
 }
 function browse() {
   const k = S.pick,
@@ -213,50 +243,63 @@ function browse() {
   if (k.loading && !d)
     main = '<p class="empty" role="status">사진을 찾고 있어요</p>';
   else if (!d) main = noPhotos();
-  else if (k.view === "grid") {
-    const cell = (id) => {
-      const at = k.picked.indexOf(id);
-      return btn(
-        "pick:" + id,
-        img(id) + (at >= 0 ? badge(at + 1) : ""),
-        "cell" + (at >= 0 ? " on" : ""),
-        `data-p="${esc(id)}" data-key="c${esc(id)}" ${pressed(at >= 0)} aria-label="${photoLabel(id, at)}"`,
-      );
-    };
-    main = `<div class="roll" data-g="pick">${k.days
-      .map(
-        (q, i) =>
-          `<section data-key="g${q.key}" data-day="${i}"><div class="day"><div><h2>${dayName(q.key)}${q.key ? ` <small>${pick.weekday(q.key)}</small>` : ""}</h2><p>사진 ${q.ids.length}장</p></div>${btn("day-all:" + i, q.ids.every((id) => k.picked.includes(id)) ? "모두 빼기" : "모두 담기", "txt acc")}</div><div class="cells">${q.ids.map(cell).join("")}</div></section>`,
-      )
-      .join("")}</div>`;
-  } else {
-    const list = k.open ? d.ids : k.days,
-      at = k.open ? k.at : k.day;
-    const cards = list
-      .map((v, i) => {
-        if (Math.abs(i - at) > 3) return "";
-        const id = k.open
-            ? v
-            : v.ids.find((x) => !k.picked.includes(x)) || v.ids[0],
-          here = i === at,
-          m = k.open ? k.picked.indexOf(id) : -1,
-          held = k.open ? 0 : v.ids.filter((x) => k.picked.includes(x)).length,
-          behind = k.open ? [] : v.ids.filter((x) => x !== id).slice(0, 2);
-        return btn(
-          here ? (k.open ? "pick:" + id : "unfold") : "flip:" + i,
-          `${behind.map((x, j) => `<span class="behind b${j}">${img(x)}</span>`).join("")}<span class="face ${m >= 0 ? "on" : ""}">${img(id)}${m >= 0 ? badge(m + 1) : held ? `<b class="n wide">${held}장 담음</b>` : ""}</span><em>${
-            k.open
+  else {
+    const flip = k.view === "flip",
+      mark = (at) => (at >= 0 ? badge(at + 1) : '<b class="o"></b>'),
+      all = d.ids.every((id) => k.picked.includes(id)),
+      step = (n, i, name) =>
+        ib(
+          "day-step:" + n,
+          i,
+          name,
+          off(!k.days[k.day + n] && !(n < 0 ? k.older : k.newer)),
+        ),
+      hint = !flip
+        ? btn("day-all:" + k.day, all ? "모두 빼기" : "모두 담기", "hint")
+        : `<span class="hint">${k.open ? "위로 밀어 담기" : "눌러서 펼치기"}</span>`;
+    main = `<div class="day"><h2>${d.key ? `${Number(d.key.slice(8, 10))}일 <small>${pick.weekday(d.key)}</small>` : dayName("")}</h2>${hint}${k.sample ? "" : step(-1, "back", "이전 날") + step(1, "next", "다음 날")}</div>`;
+    if (flip) {
+      const list = k.open ? d.ids : k.days,
+        at = k.open ? k.at : k.day;
+      main += `<div class="flip" data-g="pick">${list
+        .map((v, i) => {
+          if (Math.abs(i - at) > 6) return "";
+          const id = k.open
+              ? v
+              : v.ids.find((x) => !k.picked.includes(x)) || v.ids[0],
+            here = i === at,
+            m = k.open ? k.picked.indexOf(id) : -1,
+            held = k.open
+              ? 0
+              : v.ids.filter((x) => k.picked.includes(x)).length,
+            plates = k.open ? 0 : Math.min(2, v.ids.length - 1),
+            name = k.open
               ? k.sample
                 ? esc(k.entries.get(id)?.name)
                 : pick.clock(k.entries.get(id)?.time)
-              : `${v.key ? `${Number(v.key.slice(5, 7))}.${Number(v.key.slice(8))}` : dayName("")} <small>${v.ids.length}장</small>`
-          }</em>`,
-          "arc",
-          `data-live="1" data-n="${i}" ${here ? `data-p="${esc(id)}"` : ""} data-key="a${k.open ? "p" + esc(v) : "d" + v.key}" ${k.open && here ? pressed(m >= 0) : ""} aria-label="${k.open ? photoLabel(id, m) : `${dayName(v.key)} ${v.ids.length}장${here ? " 펼쳐 보기" : ""}`}"`,
-        );
-      })
-      .join("");
-    main = `<div class="day"><div><h2>${dayName(d.key)}${d.key ? ` <small>${pick.weekday(d.key)}</small>` : ""}</h2><p>${k.open ? `${k.at + 1} / ${d.ids.length}장 · 위로 밀어 담기` : `사진 ${d.ids.length}장 · 눌러서 펼쳐 보기`}</p></div>${k.open && k.days.length > 1 ? btn("fold", icon("calendar", 20) + "날짜로", "chip glass") : ""}</div><div class="flip" data-g="pick">${cards}</div>`;
+              : v.key
+                ? `${Number(v.key.slice(5, 7))}.${Number(v.key.slice(8))}`
+                : dayName("");
+          return btn(
+            here ? (k.open ? "pick:" + id : "unfold") : "flip:" + i,
+            `${'<span class="plate"></span>'.repeat(plates)}<span class="face ${m >= 0 ? "on" : ""}">${img(id)}${k.open ? mark(m) : held ? badge(held) : ""}</span><em>${name}${here ? ` <small>${k.open ? `${i + 1} / ${list.length}` : v.ids.length + "장"}</small>` : ""}</em>`,
+            "arc" + (here ? " here" : ""),
+            `data-live="1" data-n="${i}" ${here ? `data-p="${esc(id)}"` : ""} data-key="a${k.open ? "p" + esc(v) : "d" + v.key}" ${k.open && here ? pressed(m >= 0) : ""} aria-label="${k.open ? photoLabel(id, m) : `${dayName(v.key)} ${v.ids.length}장${here ? " 펼쳐 보기" : ""}`}"`,
+          );
+        })
+        .join("")}</div>`;
+    } else
+      main += `<div class="roll ${k.way < 0 ? "before" : ""}" data-live="1" data-g="pick" data-key="g${d.key || "none"}"><div class="cells">${d.ids
+        .map((id) => {
+          const at = k.picked.indexOf(id);
+          return btn(
+            "pick:" + id,
+            img(id) + mark(at),
+            "cell" + (at >= 0 ? " on" : ""),
+            `data-p="${esc(id)}" data-key="c${esc(id)}" ${pressed(at >= 0)} aria-label="${photoLabel(id, at)}"`,
+          );
+        })
+        .join("")}</div></div>`;
   }
   const few =
     k.source === "native" && S.access === "limited"
@@ -267,11 +310,15 @@ function browse() {
           'aria-label="허용한 사진만 보여요. 더 허용하기"',
         )
       : "";
-  const month =
-    k.sample || (!k.days.length && !k.older && !k.newer)
-      ? "사진 고르기"
-      : `<span class="month">${ib("month-step:-1", "back", "이전 달")}<label>${pick.monthLabel(k.month)}<input type="month" data-i="month" value="${k.month}" aria-label="달 고르기"></label>${ib("month-step:1", "next", "다음 달")}</span>`;
-  return `<section class="page browse ${land ? "land" : ""}">${head(
+  const plain = k.sample || (!k.days.length && !k.older && !k.newer),
+    name = S.adding ? S.p.title : TEMPLATES[S.tpl].name,
+    held = (S.adding ? S.p.items.length : 0) + n,
+    month = `<span class="count" aria-live="polite">${esc(name)} <b>${held}</b> / ${pick.limit()}장</span>${
+      plain
+        ? "사진 고르기"
+        : `<label class="month">${pick.monthLabel(k.month)}${icon("down", 18)}<input type="month" data-i="month" value="${k.month}" aria-label="달 고르기"></label>`
+    }`;
+  return `<section class="page browse v-${k.view} ${d ? "" : "bare"} ${land ? "land" : ""}">${head(
     ib("pick-back", "back", "뒤로"),
     month,
     k.days.length && !k.sample
@@ -287,7 +334,7 @@ function browse() {
           "사진 보는 방식",
         )}${few}</div>`
       : ""
-  }<div class="browse-main">${main}</div><div class="scrub-row">${d ? bars() : ""}</div><div class="cta">${
+  }<div class="browse-main">${main}</div><div class="scrub-row">${d && k.view === "flip" ? bars() : ""}</div><div class="cta">${
     S.busy
       ? progress()
       : k.days.length || n
@@ -297,7 +344,7 @@ function browse() {
               ? S.adding
                 ? `${n}장 더 넣기`
                 : "꾸미러 가기"
-              : "사진을 담아 주세요",
+              : "마음에 드는 사진을 골라 주세요",
             "pri",
             off(!n),
           )

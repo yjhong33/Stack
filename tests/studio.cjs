@@ -36,11 +36,11 @@ const { open, photos, assert } = require("./helpers.cjs");
     day = () => page.locator(".day h2").first().innerText(),
     count = async () => Number(await page.locator(".count b").innerText()),
     front = page.locator(".arc[data-p]");
-  assert.match(await day(), /12월 24일/);
-  await swipe(await mid(front), 110, 0);
-  assert.match(await day(), /12월 20일/, "a swipe turns the day");
-  await swipe(await mid(front), -110, 0);
-  assert.match(await day(), /12월 24일/);
+  assert.match(await day(), /24일/);
+  await swipe(await mid(front), 60, 0);
+  assert.match(await day(), /20일/, "a swipe turns the day");
+  await swipe(await mid(front), -60, 0);
+  assert.match(await day(), /24일/);
   await swipe(await mid(front), 0, -120); // opens the day
   await tap("fold");
   await tap("unfold");
@@ -56,32 +56,50 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.locator(".spot-btn").first().click();
   assert.equal(await count(), 0);
 
-  await tap("view:grid");
-  const cell = page.locator(".cell"),
-    of24 = (n) => page.locator('[data-day="1"] .cell').nth(n);
-  await page.locator('[data-day="1"]').scrollIntoViewIfNeeded();
-  await of24(0).click();
-  assert.equal(await page.locator(".cell .n").count(), 1);
-  // Rubbing sideways picks a run of photos.
-  const a = await mid(of24(1)),
-    b = await mid(of24(3));
-  await swipe(a, b[0] - a[0], 0);
-  await t.until(
-    async () => (await page.locator(".cell .n").count()) === 4,
-    "sweep selection",
+  // The graph and the arrows reach a day too.
+  const bars = await page.locator(".bars").boundingBox(),
+    onDay = (d) =>
+      page.touchscreen.tap(bars.x + (bars.width * (d - 0.5)) / 32, bars.y + 30);
+  await onDay(20);
+  assert.match(await day(), /20일/, "the graph stands for the whole month");
+  await tap("day-step:1");
+  assert.match(await day(), /24일/);
+  await tap("unfold");
+  assert.match(await page.locator(".hours").innerText(), /낮 12시/);
+  const hours = await page.locator(".hours").boundingBox();
+  await page.touchscreen.tap(
+    hours.x + hours.width * (0.02 + (0.96 * 15) / 24),
+    hours.y + 20,
   );
+  assert.match(await page.locator(".arc.here em").innerText(), /오후 3:00/);
+  await tap("fold");
+
+  await tap("view:grid");
+  const cell = page.locator(".cell");
+  assert.equal(await cell.count(), 6, "one day at a time");
+  for (let i = 0; i < 4; i++) await cell.nth(i).click();
+  assert.equal(await page.locator(".cell .n").count(), 4);
+  // Sideways turns the day here as well.
+  await swipe(await mid(cell.nth(1)), 120, 0);
+  assert.match(await day(), /20일/);
+  await swipe(await mid(cell.first()), -120, 0);
+  assert.match(await day(), /24일/);
+  assert.equal(await page.locator(".cell .n").count(), 4);
   // Holding a photo shows it large without choosing it.
-  await touch("touchStart", await mid(of24(3)));
+  await touch("touchStart", await mid(cell.nth(2)));
   await page.waitForSelector(".peek img");
   await touch("touchEnd");
   await tap("unpeek");
   assert.equal(await page.locator(".cell .n").count(), 4);
   // Another month keeps the choice; undated photos are apart and not guessed.
-  await tap("month-step:-1");
-  assert.match(await day(), /11월 2일/);
-  assert.match(await page.locator(".day h2").last().innerText(), /날짜 없음/);
+  await tap("day-step:-1");
+  await tap("day-step:-1");
+  assert.match(await day(), /2일/);
+  assert.match(await page.locator(".month").innerText(), /11월/);
   await cell.first().click();
   assert.equal(await count(), 5);
+  await tap("day-step:1");
+  assert.match(await day(), /날짜 없음/);
   await tap("view:flip");
   await tap("finish");
   await t.ready();

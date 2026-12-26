@@ -1000,8 +1000,6 @@ const actions = {
   view: (v) => {
     Object.assign(S.pick, { view: v, open: false, at: 0 });
     pick.unfold(false);
-    const roll = root.querySelector(".roll");
-    if (roll) pick.showDay(S.pick.day, true);
   },
   "day-all": (v) => pick.toggleDay(Number(v)),
   flip: (v) => pick.go(Number(v)),
@@ -1009,6 +1007,7 @@ const actions = {
   fold: () => pick.unfold(false),
   month: (v) => pick.toMonth(v),
   "month-step": (v) => pick.stepMonth(Number(v)),
+  "day-step": (v) => pick.stepDay(Number(v)),
   finish: finishPicking,
   manage: async () => {
     await native.managePhotoAccess();
@@ -1300,8 +1299,8 @@ document.addEventListener("keydown", (e) => {
   ) {
     const k = e.key === "ArrowLeft" ? -1 : 1;
     if (S.route === "home") home.deck.to(S.tpl + k);
-    else if (S.route === "browse" && S.pick?.view === "flip" && pick.day())
-      pick.go(pick.deck.at + k);
+    else if (S.route === "browse" && pick.day())
+      S.pick.view === "flip" ? pick.go(pick.deck.at + k) : pick.stepDay(k);
   }
 });
 

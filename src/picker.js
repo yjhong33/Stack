@@ -165,6 +165,19 @@ export function drawDraft(c, W, H, u, preview) {
         }
       : null,
   });
+  // The place the next photo will take.
+  const next = spots(W, H).list.find((q) => q.item.ghost && !landing.size);
+  if (next && S.pick?.days.length) {
+    c.translate(next.x - box.x, next.y - box.y);
+    c.rotate(next.angle);
+    c.strokeStyle = "#ff6a4d";
+    c.lineWidth = 2.5;
+    c.shadowColor = "rgba(255,106,77,.7)";
+    c.shadowBlur = 9 * u;
+    c.beginPath();
+    c.roundRect(-next.w / 2, -next.h / 2, next.w, next.h, 5);
+    c.stroke();
+  }
 }
 /** What the template draws from before the originals are read. */
 export const stand = (id) => blobs.has(id) && { blob: blobs.get(id) };
@@ -192,7 +205,7 @@ const spread = new Spring(1, () => arrange(), { response: 0.5, damping: 0.72 }),
   });
 export const deck = new Deck({
   count: () => (S.pick?.open ? day()?.ids.length : S.pick?.days.length) || 0,
-  step: () => sizes().side * 0.8,
+  step: () => sizes().step,
   paint: () => arrange(),
   index: (n) => {
     const k = S.pick;
@@ -210,36 +223,62 @@ export const deck = new Deck({
 export function sizes() {
   const el = document.querySelector(".flip"),
     W = el?.clientWidth || S.size.w,
-    H = el?.clientHeight || 220;
-  return { W, H, side: Math.round(Math.min(W * 0.56, H - 44, 340)) };
+    H = el?.clientHeight || 170,
+    // Small enough to see two days on either side.
+    w = Math.round(Math.min(clamp(H - 52, 64, 200) * 0.76, W * 0.235)),
+    h = Math.round(w / 0.76);
+  return { W, H, w, h, step: Math.max(w * 1.16, 88) };
 }
-/** Puts the cards of the day deck where the finger or the spring has them. */
+/** Puts the cards in a fan, where the finger or the spring has them. */
 export function arrange() {
   if (S.route !== "browse" || !S.pick) return;
-  const { side } = sizes(),
+  const { W, w, h, step } = sizes(),
     pos = deck.pos,
     s = spread.value;
   for (const el of document.querySelectorAll("#app .arc")) {
     const o = Number(el.dataset.n) - pos,
       a = Math.abs(o),
-      x =
-        Math.sign(o) *
-        (Math.min(a, 1) * side * 0.8 + Math.max(0, a - 1) * side * 0.52) *
-        s,
       own = a < 0.5 ? rise.value : 0,
-      size =
-        (1 - Math.min(a, 1) * 0.16 - Math.max(0, Math.min(a, 3) - 1) * 0.1) *
-        (1 + own / 900);
-    el.style.width = el.style.height = side + "px";
-    el.style.margin = `${-side / 2 - 12}px 0 0 ${-side / 2}px`;
-    el.style.transform = `translate3d(${x}px,${a * a * 9 + own}px,0) rotate(${clamp(o, -2.4, 2.4) * 6.5 * s}deg) scale(${size})`;
+      size = (1.06 - Math.min(a, 1) * 0.14) * (1 + own / 900);
+    el.style.width = w + "px";
+    el.style.height = h + "px";
+    el.style.margin = `${-h / 2 - 12}px 0 0 ${-w / 2}px`;
+    el.style.transform = `translate3d(${o * step * s}px,${Math.min(a * a * 7, 90) + own}px,0) rotate(${clamp(o, -4, 4) * 5 * s}deg) scale(${size})`;
     el.style.zIndex = 20 - Math.round(a * 4);
-    el.style.opacity = a > 2.7 ? 0 : 1 - Math.min(a, 2) * 0.16;
+    el.style.opacity =
+      clamp(W / 2 / step + 1 - a, 0, 1) * (1 - Math.min(a, 3) * 0.14);
   }
   const lens = document.querySelector("#app .lens"),
-    n = deck.count();
-  if (lens)
-    lens.style.transform = `translateX(${n > 1 ? (clamp(pos, 0, n - 1) / n) * lens.parentNode.clientWidth : 0}px)`;
+    at = slots();
+  if (!lens || !at.length) return;
+  const v = clamp(pos, 0, at.length - 1),
+    n = Math.floor(v),
+    x = at[n] + ((at[n + 1] ?? at[n]) - at[n]) * (v - n);
+  lens.style.transform = `translateX(${x * lens.parentNode.clientWidth}px)`;
+}
+/** Where each day stands in its month, or each photo in its day, from 0 to 1. */
+export const monthDays = (m) => {
+  const [y, n] = m.split("-").map(Number);
+  return new Date(y, n, 0).getDate();
+};
+export function slots() {
+  const k = S.pick;
+  if (!day()) return [];
+  if (k.open) {
+    const { ids } = day(),
+      times = ids.map((id) => k.entries.get(id)?.time);
+    return times.every(Boolean)
+      ? times.map((t) => {
+          const [h, m] = t.split(":").map(Number);
+          return 0.02 + (0.96 * (h * 60 + m)) / 1440;
+        })
+      : ids.map((_, i) => (i + 0.5) / ids.length);
+  }
+  const loose = k.days.some((d) => !d.key),
+    n = monthDays(k.month) + (loose ? 1 : 0);
+  return k.days.map(
+    (d) => ((d.key ? Number(d.key.slice(8, 10)) : n) - 0.5) / n,
+  );
 }
 async function load(month, last = true) {
   const k = S.pick;
@@ -277,6 +316,7 @@ async function load(month, last = true) {
       : -1;
   k.open = false;
   k.at = 0;
+  k.way = last ? -1 : 1;
   deck.jump(Math.max(0, k.day));
   app.render();
   spread.set(0.35).to(1);
@@ -452,6 +492,22 @@ export function unfold(open = true) {
   spread.set(open ? 0.05 : 0.5).to(1);
 }
 export const go = (n) => deck.to(n);
+/** The day before or after; past the ends, the next month with photos. */
+export function stepDay(n) {
+  const k = S.pick,
+    to = k.day + n;
+  if (!k.days[to]) {
+    const month = n < 0 ? k.older : k.newer;
+    if (month) load(month, n < 0).catch(() => {});
+    return;
+  }
+  if (k.view === "flip" && !k.open) return deck.to(to);
+  k.way = n;
+  k.day = to;
+  if (k.open) return unfold();
+  deck.jump(to);
+  app.render();
+}
 /* ---- images ---- */
 export const thumb = (id) => {
   const a = S.assets.get(id);
@@ -531,56 +587,26 @@ export async function unpeek() {
   S.peek = null;
   app.render();
 }
-/* ---- the bar graph ---- */
-const barAt = (e, el) => {
-  const r = el.getBoundingClientRect(),
-    n = deck.count();
-  return clamp(Math.floor(((e.clientX - r.left) / r.width) * n), 0, n - 1);
-};
+/* ---- the bar graph and the hours ---- */
 export function scrub(e, el) {
-  const n = barAt(e, el);
-  if (n === Math.round(deck.spring.target)) return;
-  deck.to(n);
-  if (S.pick.view === "grid") showDay(n);
+  const r = el.getBoundingClientRect(),
+    v = (e.clientX - r.left) / r.width,
+    at = slots();
+  if (!at.length) return;
+  const far = at.map((x) => Math.abs(x - v)),
+    n = far.indexOf(Math.min(...far));
+  if (n !== Math.round(deck.spring.target)) deck.to(n);
 }
 export function scrubKey(e) {
   const k = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[e.key];
   if (!k) return;
   e.preventDefault();
   deck.to(deck.at + k);
-  if (S.pick.view === "grid") showDay(deck.at + k);
 }
-export const showDay = (n, now = false) => {
-  const roll = document.querySelector("#app .roll"),
-    s = roll?.querySelector(`[data-day="${n}"]`);
-  if (s)
-    roll.scrollTo({
-      top: s.offsetTop,
-      behavior: now || calm() ? "auto" : "smooth",
-    });
-};
-/** The graph follows the day at the top of the grid. */
-export function rolled(roll) {
-  hydrate(roll);
-  if (deck.spring.moving) return;
-  const s = [...roll.children].findLast(
-      (q) => q.offsetTop <= roll.scrollTop + 60,
-    ),
-    seen = roll.querySelector(`[data-day="${deck.at}"]`),
-    end = roll.scrollTop + roll.clientHeight >= roll.scrollHeight - 4;
-  // At the very end several days share the screen: keep the one just chosen.
-  if (end && seen && seen.offsetTop >= roll.scrollTop - 4) return;
-  const n =
-    end && roll.scrollTop > 4 ? deck.count() - 1 : Number(s?.dataset.day || 0);
-  if (n !== deck.at) {
-    deck.jump(n);
-    S.pick.day = n;
-    app.render();
-  }
-}
+export const rolled = (roll) => hydrate(roll);
 /* ---- fingers ----
    Sideways turns the days, up throws a photo into the template, down goes back
-   to the days, holding enlarges. In the grid a sideways rub picks a run. */
+   to the days, holding enlarges. */
 let g = null,
   hold;
 export let swallow = false; // the click after a gesture
@@ -614,17 +640,17 @@ export function move(e) {
   if (!g.mode && Math.hypot(dx, dy) > 8) {
     clearTimeout(hold);
     const side = Math.abs(dx) > Math.abs(dy);
-    g.mode = grid ? (side && g.id ? "rub" : "scroll") : side ? "turn" : "throw";
-    if (g.mode === "rub") {
-      g.on = !S.pick.picked.includes(g.id);
-      toggle(g.id, g.on);
-    }
+    g.mode = grid ? (side ? "page" : "scroll") : side ? "turn" : "throw";
   }
   if (g.mode === "turn") deck.drag(dx);
   if (g.mode === "throw") rise.set(dy > 0 ? dy * 0.45 : dy);
-  if (g.mode === "rub") {
-    const id = cellAt(e);
-    if (id) toggle(id, g.on);
+  if (g.mode === "page") {
+    const roll = document.querySelector("#app .roll"),
+      n = dx < 0 ? 1 : -1,
+      free =
+        S.pick.days[S.pick.day + n] || (n < 0 ? S.pick.older : S.pick.newer);
+    if (roll)
+      roll.style.transform = `translateX(${dx * (free ? 0.9 : 0.25)}px)`;
   }
 }
 export function up(e) {
@@ -640,6 +666,23 @@ export function up(e) {
   if (!k) return;
   if (was.mode === "turn" || (!was.mode && k.view === "flip"))
     deck.release(done ? vx : 0);
+  if (was.mode === "page") {
+    const dx = e.clientX - was.x,
+      roll = document.querySelector("#app .roll"),
+      key = roll?.dataset.key;
+    if (done && (Math.abs(dx) > 70 || (Math.abs(vx) > 420 && vx * dx > 0)))
+      stepDay(dx < 0 ? 1 : -1);
+    const now = document.querySelector("#app .roll");
+    if (now && now.dataset.key === key) {
+      const from = now.style.transform;
+      now.style.transform = "";
+      if (!calm())
+        now.animate([{ transform: from }, { transform: "none" }], {
+          duration: 320,
+          easing: "cubic-bezier(.2,.9,.25,1)",
+        });
+    }
+  }
   if (was.mode !== "throw") return;
   const y = rise.value;
   if (done && (y < -56 || vy < -520)) {
