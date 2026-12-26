@@ -25,7 +25,7 @@ globalThis.ready = (async () => {
     };
   await Promise.all(Object.keys(FONTS).map(loadFont));
   await document.fonts.load("700 24px StackUI", "가나");
-  await preview.prepare(demo("riviera"));
+  await preview.prepare(demo("sunset"));
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
   const x = c.getContext("2d");
   globalThis.frame = (t) => { x.setTransform(1,0,0,1,0,0); x.globalAlpha = 1; drawStory(x, 1080, 1920, t, preview, demo); return c.toDataURL("image/jpeg", 0.94).split(",")[1]; };

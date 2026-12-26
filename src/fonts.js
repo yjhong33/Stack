@@ -1,30 +1,32 @@
 /* Lettering for captions and text stickers. All files are bundled, SIL OFL. */
 export const FONTS = {
+  tail: { name: "Sunset", family: "StackTail", scale: 1.16, ko: "StackHand" },
+  neon: { name: "Neon", family: "StackNeon", scale: 0.86, ko: "StackBold" },
   hand: { name: "펜글씨", family: "StackHand", scale: 1.3 },
   italic: {
-    name: "Paris",
+    name: "Hollywood",
     family: "StackItalic",
     weight: 600,
     scale: 0.98,
     ko: "StackBold",
   },
-  vibes: { name: "Amélie", family: "StackVibes", scale: 1.42, ko: "StackHand" },
+  vibes: { name: "Malibu", family: "StackVibes", scale: 1.42, ko: "StackHand" },
   serif: {
-    name: "Vienna",
+    name: "Silver Lake",
     family: "StackSerif",
     weight: 600,
     scale: 1.14,
     ko: "StackBold",
   },
   dancing: {
-    name: "Ciao",
+    name: "Venice",
     family: "StackDancing",
     weight: 700,
     scale: 1.12,
     ko: "StackHand",
   },
   pacifico: {
-    name: "Gelato",
+    name: "Pacific",
     family: "StackPacifico",
     scale: 0.94,
     ko: "StackRound",

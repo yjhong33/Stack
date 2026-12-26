@@ -76,21 +76,34 @@
   font-weight: 400;
   font-display: swap;
 }
+@font-face {
+  font-family: StackTail;
+  src: url("assets/fonts/tail.woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: StackNeon;
+  src: url("assets/fonts/neon.woff2");
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
-  color-scheme: light;
-  --bg: #f4ede2;
-  --paper: #fffaf2;
-  --fg: #231d1a;
-  --muted: #6a5d53;
-  --accent: #b83a22;
-  --pop: #ff6a4d;
-  --danger: #b3261e;
-  --line: rgba(60, 40, 25, 0.12);
-  --glass: rgba(255, 252, 246, 0.56);
-  --glass-line: rgba(255, 255, 255, 0.75);
+  color-scheme: dark;
+  --bg: #0e0b20;
+  --paper: #1f1a36;
+  --fg: #fff4e8;
+  --on: #1a1230;
+  --muted: #c2b8d6;
+  --accent: #ff94b5;
+  --pop: #ff5d8f;
+  --danger: #ff8d85;
+  --line: rgba(255, 236, 224, 0.14);
+  --glass: rgba(44, 36, 72, 0.56);
+  --glass-line: rgba(255, 240, 250, 0.16);
   --blur: blur(22px) saturate(1.7);
-  --lift: 0 8px 26px rgba(70, 40, 20, 0.14), 0 1px 3px rgba(70, 40, 20, 0.08);
-  --name: StackItalic, StackSerif, StackBold, serif;
+  --lift: 0 8px 26px rgba(4, 2, 14, 0.42), 0 1px 3px rgba(4, 2, 14, 0.3);
+  --name: StackTail, StackBold, cursive;
   /* a spring drawn as a curve: quick start, slight overshoot, soft landing */
   --spring: linear(
     0,
@@ -162,13 +175,26 @@ em {
   overflow: clip;
 }
 /* The piece's own colours fill the room. */
+.night {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* Where labels sit low on the screen the city below them goes dark. */
+.night.calm {
+  -webkit-mask-image: linear-gradient(#000 78%, transparent 91%);
+  mask-image: linear-gradient(#000 78%, transparent 91%);
+}
 .ambient {
   position: absolute;
   inset: -12%;
   width: 124%;
   height: 124%;
   filter: blur(46px) saturate(1.35);
-  opacity: 0.5;
+  opacity: 0.24;
+  mix-blend-mode: screen;
   pointer-events: none;
 }
 .view {
@@ -192,7 +218,7 @@ em {
   position: fixed;
   z-index: 50;
   object-fit: cover;
-  box-shadow: 0 14px 34px rgba(50, 25, 10, 0.34);
+  box-shadow: 0 14px 34px rgba(4, 2, 14, 0.54);
   pointer-events: none;
   will-change: transform;
 }
@@ -283,8 +309,8 @@ canvas:focus-visible {
   backdrop-filter: var(--blur);
   box-shadow:
     inset 0 0 0 1px var(--glass-line),
-    inset 0 1.5px 1px -0.5px #fff,
-    inset 0 -8px 14px -10px rgba(255, 255, 255, 0.9),
+    inset 0 1.5px 1px -0.5px rgba(255, 255, 255, 0.42),
+    inset 0 -8px 14px -10px rgba(255, 255, 255, 0.16),
     var(--lift);
 }
 .i {
@@ -325,16 +351,16 @@ canvas:focus-visible {
 }
 .pri {
   background: var(--fg);
-  color: #fff8ec;
+  color: var(--on);
   font-weight: 700;
   width: 100%;
   box-shadow:
     inset 0 1.5px 1px -0.5px rgba(255, 255, 255, 0.45),
-    0 10px 24px rgba(50, 25, 10, 0.24);
+    0 10px 24px rgba(4, 2, 14, 0.38);
 }
 .pri:disabled {
   opacity: 1;
-  background: rgba(60, 40, 25, 0.12);
+  background: rgba(255, 236, 224, 0.138);
   color: var(--muted);
   box-shadow: none;
 }
@@ -348,7 +374,7 @@ canvas:focus-visible {
   gap: 8px;
 }
 .line {
-  background: rgba(255, 252, 246, 0.62);
+  background: rgba(255, 244, 236, 0.14);
   box-shadow: inset 0 0 0 1px var(--line);
   font-size: min(0.9375rem, 20px);
   font-weight: 600;
@@ -401,7 +427,7 @@ canvas:focus-visible {
   color: var(--muted);
 }
 .seg [aria-pressed="true"] {
-  color: #fff8ec;
+  color: var(--on);
 }
 .making {
   display: flex;
@@ -414,7 +440,7 @@ canvas:focus-visible {
   min-height: 54px;
   border-radius: 27px;
   overflow: hidden;
-  background: rgba(60, 40, 25, 0.12);
+  background: rgba(255, 236, 224, 0.138);
   display: grid;
   place-items: center;
 }
@@ -422,7 +448,7 @@ canvas:focus-visible {
   position: absolute;
   inset: 0;
   transform-origin: 0 50%;
-  background: #ffb7a4;
+  background: #ff94b5;
   transition: transform 0.3s linear;
 }
 .bar b {
@@ -477,6 +503,12 @@ canvas:focus-visible {
   min-width: 0;
 }
 
+.cta .pri:disabled {
+  opacity: 1;
+  background: #2d2549;
+  color: var(--muted);
+}
+
 /* ---- intro, home ---- */
 .intro {
   position: absolute;
@@ -506,8 +538,8 @@ canvas:focus-visible {
   height: 4px;
   border-radius: 2px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 0 0 0.5px rgba(60, 40, 25, 0.25);
+  background: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 0 0.5px rgba(255, 236, 224, 0.287);
 }
 .story i {
   display: block;
@@ -553,7 +585,7 @@ canvas:focus-visible {
   left: 50%;
   top: 50%;
   border-radius: 20px;
-  box-shadow: 0 18px 44px rgba(60, 30, 12, 0.3);
+  box-shadow: 0 18px 44px rgba(4, 2, 14, 0.48);
   transition: none;
   will-change: transform;
 }
@@ -597,7 +629,7 @@ canvas:focus-visible {
   width: 6px;
   height: 6px;
   border-radius: 3px;
-  background: rgba(60, 40, 25, 0.26);
+  background: rgba(255, 236, 224, 0.299);
   transition:
     width 0.5s var(--spring),
     background 0.3s;
@@ -758,7 +790,7 @@ canvas:focus-visible {
   text-overflow: ellipsis;
   padding: 0 12px;
   border-radius: 12px;
-  background: rgba(60, 40, 25, 0.08);
+  background: rgba(255, 236, 224, 0.092);
   font-size: min(0.8125rem, 16px);
   font-weight: 600;
   line-height: 34px;
@@ -800,16 +832,16 @@ button.hint {
   overflow: hidden;
 }
 .arc .face {
-  background: #e4d8c8;
-  box-shadow: 0 6px 18px rgba(60, 30, 12, 0.24);
+  background: #2c2546;
+  box-shadow: 0 6px 18px rgba(4, 2, 14, 0.38);
 }
 .plate {
-  background: #d9c8b2;
-  box-shadow: 0 3px 10px rgba(60, 30, 12, 0.14);
+  background: #3b3160;
+  box-shadow: 0 3px 10px rgba(4, 2, 14, 0.22);
   transform: rotate(-6deg) translate(-7%, -3%);
 }
 .plate + .plate {
-  background: #e6d8c5;
+  background: #51437f;
   transform: rotate(5deg) translate(7%, -5%);
 }
 .arc img,
@@ -861,14 +893,14 @@ img:not([src]) {
   background: rgba(35, 29, 26, 0.2);
   box-shadow:
     inset 0 0 0 1.75px #fff,
-    0 1px 4px rgba(35, 20, 10, 0.3);
+    0 1px 4px rgba(4, 2, 14, 0.48);
 }
 .n {
   background: var(--pop);
-  color: #2a0d05;
+  color: #2a0716;
   font-size: min(0.8125rem, 14px);
   font-weight: 800;
-  box-shadow: 0 2px 8px rgba(60, 20, 10, 0.3);
+  box-shadow: 0 2px 8px rgba(4, 2, 14, 0.48);
   animation: pop 0.5s var(--spring);
 }
 .face.on::after,
@@ -921,7 +953,7 @@ img:not([src]) {
   aspect-ratio: 1;
   border-radius: 14px;
   overflow: hidden;
-  background: #e4d8c8;
+  background: #2c2546;
 }
 .scrub-row {
   flex: none;
@@ -948,11 +980,11 @@ img:not([src]) {
   margin-left: -2px;
   height: calc(var(--h) * 34px);
   border-radius: 2px;
-  background: rgba(60, 40, 25, 0.5);
+  background: rgba(255, 236, 224, 0.575);
 }
 .bars .none {
   height: 4px;
-  background: rgba(60, 40, 25, 0.28);
+  background: rgba(255, 236, 224, 0.322);
 }
 .bars .has,
 .hours .has {
@@ -974,7 +1006,7 @@ img:not([src]) {
   border-radius: 9px;
   box-shadow:
     inset 0 0 0 2px var(--fg),
-    0 4px 12px rgba(60, 30, 12, 0.22);
+    0 4px 12px rgba(4, 2, 14, 0.35);
   background: rgba(255, 255, 255, 0.3);
 }
 .hours::before {
@@ -985,7 +1017,7 @@ img:not([src]) {
   top: 16px;
   height: 2px;
   border-radius: 1px;
-  background: rgba(60, 40, 25, 0.2);
+  background: rgba(255, 236, 224, 0.23);
 }
 .hours i {
   position: absolute;
@@ -994,7 +1026,7 @@ img:not([src]) {
   height: 10px;
   margin-left: -1.5px;
   border-radius: 1.5px;
-  background: rgba(60, 40, 25, 0.62);
+  background: rgba(255, 236, 224, 0.713);
 }
 .hours em {
   position: absolute;
@@ -1090,7 +1122,7 @@ img:not([src]) {
   position: absolute;
   inset: 0;
   z-index: 20;
-  background: rgba(244, 237, 226, 0.72);
+  background: rgba(14, 11, 32, 0.72);
   -webkit-backdrop-filter: blur(26px) saturate(1.5);
   backdrop-filter: blur(26px) saturate(1.5);
   display: flex;
@@ -1109,7 +1141,7 @@ img:not([src]) {
   min-width: 60%;
   object-fit: contain;
   border-radius: 22px;
-  box-shadow: 0 20px 50px rgba(60, 30, 12, 0.32);
+  box-shadow: 0 20px 50px rgba(4, 2, 14, 0.51);
 }
 .peek div {
   display: flex;
@@ -1182,7 +1214,7 @@ img:not([src]) {
 }
 .done:not(.glass) {
   background: var(--fg);
-  color: #fff8ec;
+  color: var(--on);
   box-shadow: inset 0 1.5px 1px -0.5px rgba(255, 255, 255, 0.45);
 }
 .done.glass {
@@ -1257,15 +1289,15 @@ img:not([src]) {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(60, 40, 25, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 224, 0.23);
   transition: transform 0.5s var(--spring);
 }
 .tones [aria-pressed="true"] i {
   transform: scale(1.28);
   box-shadow:
-    inset 0 0 0 1px rgba(60, 40, 25, 0.2),
+    inset 0 0 0 1px rgba(255, 236, 224, 0.23),
     0 0 0 3px #fff,
-    0 4px 12px rgba(60, 30, 12, 0.3);
+    0 4px 12px rgba(4, 2, 14, 0.48);
 }
 .foot {
   grid-area: foot;
@@ -1346,7 +1378,7 @@ img:not([src]) {
   height: 48px;
   border-radius: 14px;
   display: block;
-  background: #e4d8c8;
+  background: #2c2546;
 }
 .th.on {
   opacity: 1;
@@ -1383,7 +1415,7 @@ img:not([src]) {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(60, 40, 25, 0.24);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 224, 0.276);
 }
 .colors [aria-pressed="true"] i {
   box-shadow:
@@ -1415,7 +1447,7 @@ img:not([src]) {
   width: 100%;
   border-radius: 18px;
   object-fit: cover;
-  background: #e4d8c8;
+  background: #2c2546;
   box-shadow: var(--lift);
 }
 .info {
@@ -1514,14 +1546,14 @@ img:not([src]) {
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: rgba(60, 40, 28, 0.34);
+  background: rgba(6, 4, 18, 0.5);
   animation: fade 0.25s;
 }
 #app .dim:active {
   transform: none;
 }
 .sheet {
-  --glass: rgba(255, 251, 244, 0.8);
+  --glass: rgba(34, 28, 60, 0.8);
   position: absolute;
   z-index: 5;
   left: 0;
@@ -1540,7 +1572,7 @@ img:not([src]) {
   right: 0;
   top: 100%;
   height: 60px;
-  background: #fffaf2;
+  background: #221c3c;
 }
 #ghosts .sheet {
   transition: none;
@@ -1586,7 +1618,7 @@ img:not([src]) {
   margin: 0 auto;
 }
 .sheet.out {
-  --glass: rgba(255, 250, 242, 0.92);
+  --glass: rgba(34, 28, 60, 0.92);
   top: max(var(--safe-t), 10px);
   display: flex;
   flex-direction: column;
@@ -1607,7 +1639,7 @@ img:not([src]) {
   border-radius: 3px;
   margin: 0 auto;
   translate: 0 8px;
-  background: rgba(60, 40, 25, 0.28);
+  background: rgba(255, 236, 224, 0.322);
 }
 .sheet-head {
   display: flex;
@@ -1675,7 +1707,7 @@ img:not([src]) {
   display: block;
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(60, 30, 12, 0.16);
+  box-shadow: 0 2px 8px rgba(4, 2, 14, 0.26);
   transition: transform 0.5s var(--spring);
 }
 .thumbs canvas,
@@ -1723,7 +1755,7 @@ img:not([src]) {
   height: 40px;
   border-radius: 50%;
   box-shadow:
-    inset 0 0 0 1px rgba(60, 40, 25, 0.16),
+    inset 0 0 0 1px rgba(255, 236, 224, 0.184),
     inset 0 2px 3px rgba(255, 255, 255, 0.5);
   transition: transform 0.5s var(--spring);
 }
@@ -1736,13 +1768,13 @@ img:not([src]) {
 }
 .sw.custom i {
   background: conic-gradient(
-    #ff6a4d,
+    #ff5d8f,
     #f6c945,
     #9ac46a,
     #5fb2d8,
     #7a6cd0,
     #e98aa0,
-    #ff6a4d
+    #ff5d8f
   );
 }
 .sw input {
@@ -1786,7 +1818,7 @@ img:not([src]) {
   min-width: 56px;
   padding: 0 16px;
   border-radius: 24px;
-  background: rgba(60, 40, 25, 0.07);
+  background: rgba(255, 236, 224, 0.081);
   white-space: nowrap;
 }
 .fonts button {
@@ -1802,7 +1834,7 @@ img:not([src]) {
 .fonts [aria-pressed="true"],
 .chips [aria-pressed="true"] {
   background: var(--fg);
-  color: #fff8ec;
+  color: var(--on);
 }
 .swatches.slim .sw {
   min-height: 52px;
@@ -1828,7 +1860,7 @@ img:not([src]) {
   height: 100px;
   border-radius: 18px;
   display: block;
-  background: #e4d8c8;
+  background: #2c2546;
 }
 .cut.on canvas {
   box-shadow:
@@ -1885,12 +1917,24 @@ input[type="text"],
   height: 50px;
   border: 0;
   border-radius: 25px;
-  background: #fff;
-  box-shadow: inset 0 0 0 1.5px rgba(60, 40, 25, 0.5);
+  background: rgba(8, 5, 22, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 236, 224, 0.575);
   color: var(--fg);
+  color-scheme: dark;
   font: inherit;
   font-size: max(16px, min(1.0625rem, 24px));
   padding: 0 20px;
+}
+input[type="text"]::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* Five shelves on the narrowest phones. */
+@media (max-width: 350px) {
+  .seg:has(> button:nth-of-type(5)) button {
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
 }
 .shelf {
   display: grid;
@@ -1927,7 +1971,7 @@ input[type="text"],
   width: 60px;
   height: 56px;
   border-radius: 28px;
-  background: rgba(60, 40, 25, 0.07);
+  background: rgba(255, 236, 224, 0.081);
   margin: 5px 0;
 }
 .note-row {
@@ -1958,7 +2002,7 @@ input[type="text"],
   max-width: 100%;
   max-height: 100%;
   border-radius: 18px;
-  box-shadow: 0 16px 40px rgba(60, 30, 12, 0.28);
+  box-shadow: 0 16px 40px rgba(4, 2, 14, 0.45);
   display: block;
 }
 .out-view video,
@@ -2039,7 +2083,7 @@ input[type="text"],
   border-radius: 30px;
   box-shadow:
     0 0 0 3px #fff,
-    0 0 0 200vmax rgba(60, 36, 22, 0.5);
+    0 0 0 200vmax rgba(6, 4, 18, 0.62);
   transition:
     left 0.5s var(--out),
     top 0.5s var(--out),
@@ -2053,10 +2097,10 @@ input[type="text"],
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(44, 36, 72, 0.78);
   box-shadow:
     inset 0 0 0 3px #fff,
-    0 6px 20px rgba(60, 30, 12, 0.4);
+    0 6px 20px rgba(4, 2, 14, 0.64);
   animation: tap 1.8s ease-in-out infinite;
 }
 .hand.side {
@@ -2072,7 +2116,7 @@ input[type="text"],
   animation-duration: 2.4s;
 }
 .tip {
-  --glass: rgba(255, 251, 244, 0.94);
+  --glass: rgba(34, 28, 60, 0.94);
   position: absolute;
   left: 16px;
   right: 16px;
@@ -2137,18 +2181,18 @@ input[type="text"],
   min-height: 48px;
   padding: 0 20px;
   border-radius: 24px;
-  background: rgba(35, 29, 26, 0.94);
-  color: #fff8ec;
+  background: rgba(58, 48, 94, 0.96);
+  color: var(--fg);
   font-size: min(0.875rem, 20px);
   font-weight: 600;
   line-height: 1.4;
-  box-shadow: 0 10px 30px rgba(50, 25, 10, 0.3);
+  box-shadow: 0 10px 30px rgba(4, 2, 14, 0.48);
 }
 #toast button {
   min-height: 48px;
   min-width: 48px;
   font-weight: 700;
-  color: #ffb39e;
+  color: #ffb0c6;
   white-space: nowrap;
 }
 #dialog {
@@ -2158,13 +2202,13 @@ input[type="text"],
   border-radius: 30px;
   background: var(--paper);
   color: var(--fg);
-  box-shadow: 0 30px 80px rgba(50, 25, 10, 0.4);
+  box-shadow: 0 30px 80px rgba(4, 2, 14, 0.64);
 }
 #dialog[open] {
   animation: pop 0.5s var(--spring);
 }
 #dialog::backdrop {
-  background: rgba(60, 40, 28, 0.42);
+  background: rgba(6, 4, 18, 0.62);
 }
 #dialog h2 {
   font-size: 1.125rem;
@@ -2321,7 +2365,7 @@ input[type="text"],
   :root,
   .sheet,
   .tip {
-    --glass: #fffaf2;
+    --glass: #221c3c;
     --blur: none;
   }
 }
@@ -2331,6 +2375,6 @@ input[type="text"],
   :root,
   .sheet,
   .tip {
-    --glass: #fffaf2;
+    --glass: #221c3c;
   }
 }

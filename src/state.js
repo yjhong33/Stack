@@ -11,8 +11,8 @@ export const S = {
   scene: 0,
   playing: false,
   photo: 0, // photo marked in the order sheet
-  shelf: "euro",
-  tpl: 1, // template shown on the first screen
+  shelf: "la",
+  tpl: 0, // template shown on the first screen
   draft: null, // the template being filled
   lifting: false, // a photo is held in the air
   binning: false, // and hovers over the bin

@@ -634,10 +634,10 @@ function addWords() {
   const card = S.focus >= 0;
   addSticker({
     kind: "text",
-    text: "Bonjour",
-    font: S.lastFont || "italic",
-    style: "outline",
-    color: "#d8442f",
+    text: "Good night",
+    font: S.lastFont || "tail",
+    style: "neon",
+    color: "#ff4f93",
     size: card ? 0.13 : 0.1,
     x: 0.5,
     y: card ? 0.2 : 0.3,

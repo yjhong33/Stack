@@ -1,6 +1,6 @@
 # Stack
 
-사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 밝은 유럽풍 화면에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
+사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 캘리포니아 LA의 밤을 닮은 화면에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
 
 - [1.2 디자인과 사용 흐름](docs/DESIGN_V3.md)
 - [리디자인 1.1 설계](docs/REDESIGN_V2.md)
@@ -84,4 +84,4 @@ Mac/Xcode가 필요합니다. 웹/PWA의 Chromium 검증과 iPhone 실기 검증
 
 HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, 상태·동작은 `src/app.js`, 화면은 `src/screens.js`, 캔버스와 손동작은 `src/stage.js`, 템플릿 고르기는 `src/home.js`, 사진 고르기는 `src/picker.js`, 스프링 움직임은 `src/motion.js`, 소개 영상은 `src/story.js`입니다.
 
-UI UX Pro Max의 터치·움직임·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진은 생성 이미지이며, 글꼴 13종은 모두 SIL OFL이며 `src/fonts.js`에 목록이 있습니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 글꼴 파일과 귀여운 스티커 그림(`src/decorArt.js`)은 소유자의 허락을 받아 Lookback에서 가져왔고, 그 밖의 코드·브랜드·사용자 데이터는 가져오지 않았습니다.
+UI UX Pro Max의 터치·움직임·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진 6장은 코드로 그린 그림(`scripts/sample-photos.mjs`)이고 앱 아이콘은 `scripts/icons.mjs`로 만듭니다. 글꼴 15종은 `src/fonts.js`에 목록이 있으며, Yellowtail만 Apache License 2.0이고 나머지는 SIL OFL입니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 글꼴 파일과 귀여운 스티커 그림(`src/decorArt.js`)은 소유자의 허락을 받아 Lookback에서 가져왔고, 그 밖의 코드·브랜드·사용자 데이터는 가져오지 않았습니다.

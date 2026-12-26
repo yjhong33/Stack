@@ -1,6 +1,8 @@
 import { FONTS, fontCSS } from "./fonts.js";
 import { DECOR } from "./decorArt.js";
 import { EURO, drawEuro } from "./euroArt.js";
+import { LA } from "./laArt.js";
+const CUT = { ...LA, ...EURO }; // die-cut stickers, drawn the same way
 // First drawing set. Kept so stickers in existing projects look the same.
 export const STICKERS = {
   star: {
@@ -146,6 +148,7 @@ function drawArt(ctx, a, color) {
 /* ---- the shelf ---- */
 export const TEXT_STYLES = {
   plain: "글씨만",
+  neon: "네온",
   outline: "스티커",
   tape: "테이프",
   bubble: "말풍선",
@@ -153,16 +156,17 @@ export const TEXT_STYLES = {
 };
 /** Every sticker people can add, by shelf. Ids are what a project stores. */
 export const SHELVES = {
+  la: { name: "LA", ids: Object.keys(LA) },
   euro: { name: "유럽", ids: Object.keys(EURO) },
   cute: { name: "귀여운", ids: Object.keys(DECOR).map((k) => "d-" + k) },
   basic: { name: "기본", ids: Object.keys(ART) },
 };
 export const stickerName = (id) =>
-  EURO[id]?.name || DECOR[id.slice(2)]?.name || ART[id]?.name || "스티커";
+  CUT[id]?.name || DECOR[id.slice(2)]?.name || ART[id]?.name || "스티커";
 export const known = (kind) =>
   typeof kind === "string" &&
   (Object.hasOwn(ART, kind) ||
-    Object.hasOwn(EURO, kind) ||
+    Object.hasOwn(CUT, kind) ||
     (kind.startsWith("d-") && Object.hasOwn(DECOR, kind.slice(2))));
 
 /* ---- lettering ---- */
@@ -251,6 +255,19 @@ function drawText(c, s, px) {
       c.strokeStyle = light ? "#2b2420" : "#ffffff";
       c.strokeText(line, 0, y);
     }
+    if (s.style === "neon") {
+      // Glow made of strokes, so it keeps its size at any scale.
+      c.strokeStyle = s.color;
+      for (let k = 0; k < 9; k++) {
+        c.globalAlpha = 0.035 + (k / 8) ** 3 * 0.42;
+        c.lineWidth = px * (0.72 - k * 0.076);
+        c.strokeText(line, 0, y);
+      }
+      c.globalAlpha = 1;
+      c.fillStyle = "#fff6ee";
+      c.fillText(line, 0, y);
+      return;
+    }
     c.fillStyle = s.color;
     c.fillText(line, 0, y);
   });
@@ -261,7 +278,7 @@ export function drawShelf(c, id, size) {
   if (id.startsWith("d-")) return DECOR[id.slice(2)].draw(c, size * 0.92);
   c.scale((size * 0.92) / 100, (size * 0.92) / 100);
   c.translate(-50, -50);
-  if (EURO[id]) drawEuro(c, EURO[id]);
+  if (CUT[id]) drawEuro(c, CUT[id]);
   else drawArt(c, ART[id]);
 }
 export function drawSticker(ctx, s, W, H, images) {
@@ -273,10 +290,10 @@ export function drawSticker(ctx, s, W, H, images) {
   if (s.kind === "text") drawText(ctx, s, size);
   else if (String(s.kind).startsWith("d-"))
     DECOR[s.kind.slice(2)]?.draw(ctx, size);
-  else if (EURO[s.kind]) {
+  else if (CUT[s.kind]) {
     ctx.scale(size / 100, size / 100);
     ctx.translate(-50, -50);
-    drawEuro(ctx, EURO[s.kind]);
+    drawEuro(ctx, CUT[s.kind]);
   } else if (image) {
     const h = (size * image.height) / image.width;
     ctx.drawImage(image, -size / 2, -h / 2, size, h);

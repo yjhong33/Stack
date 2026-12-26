@@ -372,12 +372,12 @@ const custom = (i, value, on) =>
 const INKS = {
   "#fffdf8": "하양",
   "#231d1a": "먹",
-  "#d8442f": "토마토",
+  "#ff4f93": "네온 핑크",
+  "#ff9a3d": "노을",
+  "#f6c945": "가로등",
+  "#22c9c0": "민트 네온",
+  "#9a7bff": "라일락",
   "#2f55a8": "코발트",
-  "#f6c945": "레몬",
-  "#5f7a3a": "올리브",
-  "#e98aa0": "로제",
-  "#5b1a28": "버건디",
 };
 const ARTS = {
   "#ff4d6d": "빨강",
@@ -875,7 +875,7 @@ const pages = { intro, home, browse, edit, library, settings, privacy };
 export function screen() {
   const small = size(),
     dim = ["menu", "out", "wait"].includes(S.sheet);
-  let html = `<canvas data-t="ambient" class="ambient" data-key="ambient" aria-hidden="true"></canvas><div class="view ${small}" data-key="v-${S.route}" ${dim || S.peek || S.tour ? "inert" : ""}>${pages[S.route]()}</div>`;
+  let html = `<canvas data-t="night" class="night ${["home", "intro"].includes(S.route) ? "" : "calm"}" data-key="night" aria-hidden="true"></canvas><canvas data-t="ambient" class="ambient" data-key="ambient" aria-hidden="true"></canvas><div class="view ${small}" data-key="v-${S.route}" ${dim || S.peek || S.tour ? "inert" : ""}>${pages[S.route]()}</div>`;
   if (dim)
     html += `<button type="button" class="dim" data-key="dim" data-a="shut" tabindex="-1" aria-hidden="true"></button><div class="sheet modal ${S.sheet} ${small}" data-key="s-${S.sheet}" role="dialog" aria-modal="true">${modal()}</div>`;
   else if (S.sheet && S.route === "edit") {

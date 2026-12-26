@@ -33,8 +33,8 @@ await writeFile(
       start_url: "./",
       scope: "./",
       display: "standalone",
-      background_color: "#f4ede2",
-      theme_color: "#f4ede2",
+      background_color: "#0e0b20",
+      theme_color: "#0e0b20",
       icons: [
         {
           src: "assets/icon-192.png",

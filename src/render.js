@@ -18,6 +18,7 @@ import { fontCSS, fontReady, fontsOf, loadFont } from "./fonts.js";
 import { applyFilter } from "./filters.js";
 import { drawSticker } from "./stickers.js";
 import { decode } from "./media.js";
+import { NIGHT } from "./nightArt.js";
 export { cardShape };
 
 /* One renderer for the live stage, thumbnails, PNG and video. A card is drawn
@@ -85,9 +86,9 @@ function drawPhoto(c, item, source, x, y, w, h = w, radius = 0) {
   else c.rect(x, y, w, h);
   c.clip();
   if (item.ghost) {
-    c.fillStyle = "rgba(60,48,40,.13)";
+    c.fillStyle = "rgba(128,116,152,.3)";
     c.fillRect(x, y, w, h);
-    c.strokeStyle = "rgba(60,48,40,.5)";
+    c.strokeStyle = "rgba(158,146,184,.95)";
     c.lineWidth = w * 0.018;
     c.lineCap = "round";
     c.beginPath();
@@ -329,7 +330,8 @@ function pattern(c, id, bg, W, H) {
     soft = pale ? "rgba(120,90,60,.13)" : "rgba(255,255,255,.2)";
   c.fillStyle = bg;
   c.fillRect(0, 0, W, H);
-  if (id === "stripe") {
+  if (NIGHT[id]) NIGHT[id](c, W, H);
+  else if (id === "stripe") {
     const q = W / 13;
     c.fillStyle = pale ? "rgba(190,150,110,.28)" : "rgba(255,252,244,.82)";
     for (let i = 0; i < 13; i += 2) c.fillRect(i * q, 0, q, H);

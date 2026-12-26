@@ -14,13 +14,14 @@ import { drawScene } from "./render.js";
 import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
 import { TEMPLATES, fromTemplate, templateOf } from "./templates.js";
 import { Spring, Speed, calm } from "./motion.js";
+import { drawNight } from "./nightArt.js";
 import { SCENES, END, sceneAt, drawStory } from "./story.js";
 import * as pick from "./picker.js";
 
 /* The live canvas: what you see is drawn by the same code as saved files, and
    photos, captions and stickers are edited directly on it. */
 
-const ACCENT = "#ff7a5c";
+const ACCENT = "#ff6f9c";
 export const THEME_IDS = Object.keys(STYLES);
 export const themesFor = (p) => (isLook2(p) ? THEME_IDS : Object.keys(THEMES));
 const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
@@ -214,7 +215,7 @@ function piece(c, W, H, u) {
     if (!q || (S.focus >= 0 && k)) continue;
     c.save();
     c.translate(px(R.x + k * (goal.w + 16) + page.value), px(R.y));
-    c.shadowColor = "rgba(70,40,20,.3)";
+    c.shadowColor = "rgba(4,2,14,.6)";
     c.shadowBlur = px(11);
     c.shadowOffsetY = px(2);
     c.fillStyle =
@@ -369,7 +370,7 @@ function stage(c, W, H, u) {
     c.globalAlpha = a;
     c.drawImage(soft, 0, 0, px(W), px(H));
     c.globalAlpha = a * 0.62;
-    c.fillStyle = "#f4ede2";
+    c.fillStyle = "#0e0b20";
     c.fillRect(-px(W), -px(H), px(W * 3), px(H * 3));
     c.restore();
     if (turn.value)
@@ -497,7 +498,7 @@ function schedule() {
     draw();
   });
 }
-const FIXED = ["tpl", "art"]; // independent of the open piece
+const FIXED = ["tpl", "art", "night"]; // independent of the open piece
 let loaded = 0;
 export const fresh = () => {
   loaded++;
@@ -524,7 +525,10 @@ function draw() {
       waiting = true;
       continue;
     }
-    if (!S.p && !["tpl", "art", "reel", "draft", "ambient"].includes(kind))
+    if (
+      !S.p &&
+      !["tpl", "art", "reel", "draft", "ambient", "night"].includes(kind)
+    )
       continue;
     const W = Math.round(cv.clientWidth * k),
       H = Math.round(cv.clientHeight * k);
@@ -548,6 +552,7 @@ function draw() {
     c.clearRect(0, 0, W, H);
     c.save();
     if (kind === "stage") stage(c, cv.clientWidth, cv.clientHeight, k);
+    else if (kind === "night") drawNight(c, W, H);
     else if (kind === "reel") reel(c, W, H, k);
     else if (kind === "loop")
       drawScene(c, S.p, W, H, preview, { time: loopTime });
