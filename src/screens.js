@@ -92,10 +92,10 @@ function intro() {
 }
 /** The three places of the app, always at the bottom. */
 const tabs = (on) =>
-  `<nav class="tabs" aria-label="메뉴">${[
+  `<nav class="tabs glass" aria-label="메뉴">${[
     ["home", "home", "홈"],
     ["library", "library", "보관함"],
-    ["settings", "settings", "설정"],
+    ["settings", "gear", "설정"],
   ]
     .map(([id, i, name]) =>
       btn(
@@ -521,13 +521,13 @@ function edit() {
   const label = foc
     ? `${S.focus + 1}번째 사진 편집. 화살표로 옮기고 더하기, 빼기로 확대해요`
     : `완성본 미리보기, 사진 ${p.items.length}장. 엔터를 누르면 사진이 크게 열려요`;
-  return `<section class="page edit ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${ib("back", foc ? "close" : "back", foc ? "사진 닫기" : "홈으로")}${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}<i></i>${
+  return `<section class="page edit ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${ib("back", foc ? "close" : "back", foc ? "사진 닫기" : "홈으로")}<div class="pair glass">${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}</div><i></i>${
     S.saveFailed
       ? btn("retry-save", "저장 안 됨 · 다시", "txt red")
       : foc
         ? `<span class="sub">${S.focus + 1} / ${p.items.length}</span>`
         : ""
-  }${foc ? btn("whole", "완료", "done glass") : btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${row}<div class="tools" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div></div></section>`;
+  }${foc ? btn("whole", "완료", "done glass") : btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${row}<div class="tools glass" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div></div></section>`;
 }
 function library() {
   const items = S.projects
@@ -557,10 +557,10 @@ function settings() {
       denied: "꺼짐",
       prompt: "아직 묻지 않음",
     }[S.access] || "";
-  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("tour-replay", "sample", "사용법 다시 보기")}${row("replay", "film", "소개 영상 다시 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("go:privacy", "words", "개인정보 처리방침")}</div></div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p>${tabs("settings")}</section>`;
+  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("tour-replay", "sample", "사용법 다시 보기")}${row("replay", "film", "소개 영상 다시 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
 }
 const privacy = () =>
-  `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>예시 사진과 글꼴</h2><p>예시 사진은 제작 과정에서 생성한 이미지예요. 글꼴은 대부분 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One, Monoton을 써요. Yellowtail은 Apache License 2.0이에요.</p></div></section>`;
+  `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>예시 사진과 글꼴</h2><p>예시 사진은 앱에 함께 들어 있는 이미지예요. 글꼴은 대부분 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One, Monoton을 써요. Yellowtail은 Apache License 2.0이에요.</p></div></section>`;
 
 /* ---- sheets ---- */
 const bar = (title, right = "", tag = "") =>

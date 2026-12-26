@@ -101,12 +101,12 @@
   --pop: #9ab5cd;
   --danger: #ff8f9f;
   --line: rgba(255, 255, 255, 0.09);
-  --glass: rgba(36, 37, 43, 0.86);
-  --glass-line: rgba(255, 255, 255, 0.09);
-  --blur: blur(20px) saturate(1.3);
+  --glass: rgba(44, 46, 52, 0.62);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --blur: blur(18px) saturate(1.8) brightness(1.06);
   --r: 12px; /* controls */
   --r-s: 8px; /* pictures and small tiles */
-  --lift: 0 6px 20px rgba(0, 0, 0, 0.3);
+  --lift: 0 8px 28px rgba(0, 0, 0, 0.34);
   --name: StackUI, "Apple SD Gothic Neo", sans-serif;
   /* a spring drawn as a curve: quick start, slight overshoot, soft landing */
   --spring: linear(
@@ -294,13 +294,15 @@ canvas:focus-visible {
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   box-shadow:
-    inset 0 0 0 1px var(--glass-line),
+    inset 0 0 0 0.75px var(--glass-line),
+    inset 0 1px 0.5px -0.25px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0.5px -0.25px rgba(255, 255, 255, 0.16),
     var(--lift);
 }
 .i {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex: none;
@@ -672,33 +674,58 @@ canvas:focus-visible {
   font-size: min(0.8125rem, 16px);
   color: var(--muted);
 }
+/* A bar of glass that floats over the feed, as on iPhone. */
 .tabs {
-  flex: none;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(8px, calc(14px - var(--safe-b)));
+  translate: -50% 0;
+  width: min(100% - 40px, 360px);
   display: flex;
-  margin: 0 -16px;
-  padding: 0 16px;
-  box-shadow: 0 -1px var(--line);
+  padding: 4px;
+  border-radius: 32px;
 }
 .page:has(> .tabs) {
+  position: relative;
   padding-bottom: 0;
+}
+/* What scrolls below the bar runs to the edge of the screen. */
+.page:has(> .tabs)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 calc(-1 * var(--safe-b));
+  height: calc(76px + var(--safe-b));
+  background: linear-gradient(transparent, var(--bg) 92%);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.feed,
+.works,
+.groups {
+  margin-bottom: calc(-1 * var(--safe-b)) !important;
+  padding-bottom: calc(92px + var(--safe-b)) !important;
 }
 .tabs button {
   flex: 1;
-  min-height: 52px;
+  min-height: 54px;
+  border-radius: 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   font-size: min(0.6875rem, 13px);
   font-weight: 600;
-  color: var(--muted);
+}
+.tabs .i path {
+  fill: currentColor;
+  fill-rule: evenodd;
 }
 .tabs [aria-current] {
-  color: var(--fg);
-}
-.tabs [aria-current] .i path:not(.tone) {
-  fill: rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.36);
+  color: var(--accent);
 }
 
 /* ---- choosing photos ---- */
@@ -1251,7 +1278,7 @@ img:not([src]) {
 
 /* ---- editor ---- */
 .edit {
-  --foot: 138px;
+  --foot: 156px;
 }
 .sheeted {
   --foot: 206px;
@@ -1592,25 +1619,64 @@ img:not([src]) {
   padding: 16px;
 }
 .groups > div {
-  border-radius: var(--r);
+  border-radius: 24px;
   background: var(--surface);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   flex: none;
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
 }
 .groups button {
+  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
-  min-height: 58px;
-  padding: 0 18px;
+  min-height: 56px;
+  padding: 0 16px;
   text-align: left;
   gap: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
-.groups button + button {
-  border-top: 1px solid var(--line);
+.groups button + button::before {
+  content: "";
+  position: absolute;
+  left: 60px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--line);
+}
+/* Each row starts with a small coloured tile. */
+.groups button > .i:first-child {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--tile, #6e7480);
+  stroke-width: 2;
+}
+.groups .i-sample {
+  --tile: #c08a2e;
+}
+.groups .i-film {
+  --tile: #8a63d2;
+}
+.groups .i-library {
+  --tile: #3b7fd9;
+}
+.groups .i-undo {
+  --tile: #3f8f57;
+}
+.groups .i-picture {
+  --tile: #c8643c;
+}
+.groups .i-share {
+  --tile: #3b7fd9;
 }
 .groups span {
   flex: 1;
@@ -1661,7 +1727,7 @@ img:not([src]) {
   transform: none;
 }
 .sheet {
-  --glass: rgba(28, 28, 33, 0.94);
+  --glass: rgba(30, 31, 36, 0.84);
   position: absolute;
   z-index: 5;
   left: 0;
@@ -2341,6 +2407,124 @@ input[type="text"]::placeholder {
   flex: 1;
   width: auto;
   padding: 0 10px;
+}
+
+/* ---- glass buttons ---- */
+.pri,
+.line,
+.seg,
+.bar,
+.fold,
+.float,
+.done,
+.skip-intro,
+.cluster,
+.colors,
+.tones,
+#toast div {
+  border-radius: 28px;
+}
+.seg > i {
+  border-radius: 24px;
+}
+.fonts button,
+.chips button {
+  border-radius: 24px;
+}
+.icons .ico {
+  border-radius: 28px;
+}
+.head {
+  margin: 0 -6px;
+}
+.head.top {
+  margin: 0;
+}
+.head > .ico,
+.sheet-head .ico:last-child,
+.day .ico {
+  position: relative;
+  z-index: 0;
+}
+.head > .ico::before,
+.sheet-head .ico:last-child::before,
+.day .ico::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 0.75px var(--glass-line),
+    inset 0 1px 0.5px -0.25px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0.5px -0.25px rgba(255, 255, 255, 0.16);
+}
+.sheet-head .ico:last-child::before,
+.day .ico::before {
+  inset: 6px;
+  background: rgba(120, 122, 132, 0.28);
+  box-shadow: none;
+}
+.sheet-head .ico:last-child .i,
+.day .ico .i {
+  width: 20px;
+  height: 20px;
+}
+.day {
+  margin-right: -6px;
+}
+.pair {
+  display: flex;
+  height: 44px;
+  margin-left: 8px;
+  border-radius: 22px;
+  align-items: center;
+}
+.pair .ico {
+  height: 48px;
+}
+.edit .head {
+  padding: 0 12px 0 10px;
+}
+.tools {
+  height: 72px;
+  padding: 0 6px;
+  border-radius: 30px;
+}
+.cluster {
+  height: 68px;
+  padding: 0 6px;
+  border-radius: 30px;
+}
+/* Icons sit in round buttons; the chosen one turns white. */
+.cluster button > .i,
+.tools button:not(.line) > .i {
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  transition:
+    background 0.2s,
+    transform 0.4s var(--spring);
+}
+.cluster button:active > .i,
+.tools button:active > .i {
+  transform: scale(0.9);
+}
+.cluster .on,
+.tools .on {
+  color: var(--fg);
+}
+.cluster .on > .i,
+.tools .on > .i {
+  background: var(--fg);
+  color: #17181b;
+}
+.sheet {
+  border-radius: 28px 28px 0 0;
 }
 
 @keyframes up {
