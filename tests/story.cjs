@@ -111,6 +111,21 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.waitForSelector('[data-a="enter"]');
   assert.equal(await page.locator(".story").count(), 0);
   await page.waitForSelector(".home", { timeout: 6000 });
+  // The slogan and today's date; the date follows when the day changes.
+  assert.match(
+    await page.locator(".slogan").innerText(),
+    /오늘의 순간을 한 장에\s+\d+월 \d+일 [일월화수목금토]요일 · 오늘/,
+  );
+  assert.equal(
+    await page.evaluate(() => {
+      const day = document.querySelector("[data-today]"),
+        was = day.textContent;
+      day.textContent = "어제";
+      document.dispatchEvent(new Event("visibilitychange"));
+      return day.textContent === was;
+    }),
+    true,
+  );
   await page.reload();
   await tap("enter");
   await page.waitForSelector(".home", { timeout: 1500 });

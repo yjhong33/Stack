@@ -41,7 +41,7 @@ import * as home from "./home.js";
 import * as guide from "./guide.js";
 import { calm, Speed } from "./motion.js";
 import { patch } from "./patch.js";
-import { screen, esc } from "./screens.js";
+import { screen, esc, today } from "./screens.js";
 
 const $ = (s) => document.querySelector(s),
   root = $("#app"),
@@ -1424,11 +1424,12 @@ document.addEventListener("visibilitychange", async () => {
   if (document.hidden) {
     if (S.playing) stage.stop();
     if (S.dirty) flushSave().catch(() => {});
-  } else if (
-    isNative() &&
-    ["browse", "settings"].includes(S.route) &&
-    !S.busy
-  ) {
+    return;
+  }
+  // Left open overnight, home still shows the right day.
+  const day = document.querySelector("[data-today]");
+  if (day) day.textContent = today();
+  if (isNative() && ["browse", "settings"].includes(S.route) && !S.busy) {
     // Access may have been changed in iPhone settings meanwhile.
     const was = S.access;
     S.access = await native.photoAccess().catch(() => was);

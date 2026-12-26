@@ -108,6 +108,9 @@ const tabs = (on) =>
     .join("")}</nav>`;
 const top = (title) =>
   `<header class="head top"><h1 tabindex="-1">${title}</h1></header>`;
+/** "12월 27일 일요일" for today, in the phone's own time. */
+export const today = (d = new Date()) =>
+  `${d.getMonth() + 1}월 ${d.getDate()}일 ${"일월화수목금토"[d.getDay()]}요일`;
 /** Templates by column, so that both sides of the feed end level. */
 const COLUMNS = {
   2: [
@@ -131,7 +134,7 @@ function home() {
       );
     },
     last = S.projects.slice(0, 8);
-  return `<section class="page home">${top('<span class="word">Stack</span>')}<div class="feed">${
+  return `<section class="page home">${top('<span class="word">Stack</span>')}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
     last.length
       ? `<h2>최근 작업</h2><div class="recent">${last
           .map((p) =>
