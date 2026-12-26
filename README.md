@@ -1,32 +1,77 @@
 # Stack
 
-차콜 톤의 사진→즉석사진 영상 앱 디자인 시제품. 독립 앱으로 제작했으며 Lookback 참고 저장소는 수정하지 않았다.
+사진을 고르면, 즉석사진 감성의 영상이 완성되는 모바일 우선 앱입니다. 승인한 차콜 UI에 실제 사진 편집·PNG/MP4 출력·기기 내부 보관·PWA 오프라인 기능을 연결했습니다. 회원가입·광고·추적·사진 서버 전송이 없습니다.
 
-## 보기
+- [구현 범위와 구조](docs/APP_V1.md)
+- [검증 기록](docs/VERIFICATION.md)
+- [iPhone에서 빌드하기](docs/IOS_APP.md)
 
-- `Stack-prototype.html`을 다운로드한 뒤 Chrome·Edge·Safari 등 브라우저에서 연다. 모든 디자인·사진·코드를 포함한 단일 파일이다.
-- 첫 화면은 전체 14개 화면 구성도다. **직접 사용하기**로 전환하거나 각 화면의 **이 화면 사용하기**를 누른다.
-- 와이어프레임 버튼은 사진과 질감을 걷어내 정보 구조를 보여준다.
-- 개인 사진은 로컬에서만 읽는다. file://에서는 브라우저별 저장소·공유 동작이 다를 수 있다.
+## Mac에서 Xcode로 열기
 
-## 개발
+현재 실제 앱 코드는 [`feat/stack-app-v1` 브랜치](https://github.com/yjhong33/Stack/tree/feat/stack-app-v1)에 있습니다. 브랜치 페이지에서 **Code → Download ZIP**으로 받거나, 아래 명령으로 해당 브랜치를 복제합니다. Private 저장소이므로 GitHub 로그인과 접근 권한이 필요합니다.
 
-정적 HTML / CSS / JavaScript + Canvas + IndexedDB. 시제품의 수정·전달을 간단하게 하기 위해 런타임 의존성을 두지 않았다. 향후 동일 렌더러·도메인 로직을 Capacitor 셸에 연결할 수 있다.
-
+```sh
+git clone --branch feat/stack-app-v1 https://github.com/yjhong33/Stack.git
+cd Stack
+npm ci
+npm run ios
 ```
+
+ZIP을 푼 폴더의 **Open Stack in Xcode.command**를 실행하면 폴더 위치를 자동으로 맞춰 설치·빌드·동기화·Xcode 열기까지 진행합니다.
+
+명령은 한 줄씩 실행합니다. `npm ci`가 실패하면 다음 명령을 실행하지 말고 오류를 확인합니다. ZIP으로 받은 경우에는 `package.json`이 있는 폴더에서 터미널을 열어 `npm ci`, `npm run ios`를 실행합니다. Node.js 24 이상과 Mac의 Xcode가 필요합니다. 시뮬레이터를 선택해 먼저 실행하거나, 실제 아이폰을 연결하고 Xcode의 Team 서명을 설정해 실행합니다.
+
+`main`은 최초 디자인 기준이며 실제 앱 변경은 PR로 제출합니다. 앱을 받아 실행할 때 위 브랜치를 선택하세요.
+
+## 앱 실행
+
+`Stack-app.html`은 사진·글꼴·코드를 포함한 단일 체험 파일입니다. 내려받아 브라우저에서 열 수 있습니다. 파일 직접 열기는 브라우저의 저장소·공유 정책에 영향을 받으므로 정식 사용은 HTTPS 웹 앱을 권장합니다. 단일 파일은 PWA 설치를 지원하지 않습니다.
+
+개발에는 Node.js 24 이상과 Python 3이 필요합니다.
+
+```sh
+npm ci
 npm run dev
+```
+
+개발 서버는 3001번에서 `dist/`를 제공합니다. Cloud의 localhost는 Cloud 내부 주소이므로 사용자 브라우저용 공개 링크가 아닙니다. 이 환경에는 HTTP Preview가 설정되어 있지 않습니다. 재시작 후에는 `npm run dev`로 다시 켭니다.
+
+## 빌드와 배포
+
+```sh
+npm run build
+npm run package
+```
+
+- `dist/`: HTTPS 정적 호스팅에 올릴 웹/PWA 배포본. 서버 API나 사진 업로드 엔드포인트가 필요 없습니다.
+- `Stack-app.html`: 단일 파일 체험판.
+- `Stack-web.zip`: 이번 전달에 포함한 정적 배포본.
+- `Stack-app-source.zip`: 소스와 Capacitor iOS 프로젝트. npm 의존성은 `npm ci`로 복원합니다.
+
+`dist/_headers`는 Cloudflare Pages용 보안·캐시 헤더입니다. 다른 호스팅에서는 해당 서비스에 맞게 적용합니다. 앱 배포 주소가 바뀌면 기기 저장소도 달라지므로 기존 작업을 백업·복원해 옮겨야 합니다. 빌드 내용에 따른 서비스 워커 버전을 사용하며 새 캐시는 다음 앱 실행에서 활성화됩니다.
+
+소스 저장소는 `yjhong33/Stack`이며 `feat/stack-app-v1`에서 앱 작업을 관리합니다. 공개 웹 배포와 실제 iPhone 빌드·서명은 별도 단계입니다. GitHub Actions에는 단위 검사와 빌드 워크플로가 있으며, 실행 여부와 결과는 해당 PR의 Checks에서 확인합니다.
+
+## 검증
+
+```sh
 npm run check
 npm test
+npm run test:browser
 ```
 
-테스트는 Playwright 및 Chromium이 설치된 개발 환경을 사용한다. 서버는 3000번에서 실행한다. `#overview`는 전체 화면 구성도, `#home`은 클릭형 앱이다. 브라우저 모듈 방식의 웹 버전과 단일 HTML 배포판이 같은 소스로 생성된다.
+브라우저 검사는 3001번 앱 서버와 Playwright/Chromium, 실제 출력 검증에는 ffmpeg/ffprobe가 필요합니다. Chromium이 없는 개발 환경에서는 `npx playwright install chromium`을 실행합니다. 다른 Chrome 설치를 쓸 때는 `CHROMIUM_PATH`를 지정할 수 있습니다. 단일 파일 전달 검사는 루트 폴더를 3000번으로 제공하고 `npm run test:portable`을 실행합니다.
 
-## 전달 파일
+## iOS
 
-- `review/stack-full-flow.png`: 전체 화면 구성도
-- `review/stack-interactive-desktop.png`: 클릭형 앱의 실제 캡처
-- `review/stack-editor-390.png`: 모바일 편집 화면
-- `docs/DESIGN.md`: 정보 구조·디자인 토큰·스킬 적용·기능 경계
-- `docs/VERIFICATION.md`: 실행한 검증과 미검증
+```sh
+npm run ios
+```
 
-[UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)를 워크스페이스에 내려받아 적용했다. 네이밍 Stack은 잠정 제품명이다. 예시 사진은 이번 작업에서 생성했으며 다운로드된 사용자 사진이나 기존 Lookback 자산을 포함하지 않는다.
+Mac/Xcode가 필요합니다. 웹/PWA의 Chromium 검증과 iPhone 실기 검증은 다릅니다. 현재 iOS는 프로젝트 생성·웹 동기화·공유 플러그인 연결까지 준비했으며, Xcode 빌드·서명·실제 iPhone 실행·App Store 심사는 미검증입니다.
+
+## 기술과 자산
+
+HTML/CSS/JavaScript + Canvas + IndexedDB, esbuild, exifr, mp4-muxer, Capacitor 9를 사용합니다. 시제품 파일은 `prototype/`에 보존했습니다. 현재 앱 진입점은 `src/index.html`, UI는 `src/app.js`입니다.
+
+UI UX Pro Max의 다크 톤·터치·접근성 가이드를 참고하고 사용자 레퍼런스에 맞춰 조정했습니다. [스킬 출처](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill). 예시 사진은 생성 이미지이며, 한글·영문 손글씨는 SIL OFL의 Nanum Pen Script를 사용합니다. 글꼴과 출력 라이브러리 라이선스를 배포본에 포함했습니다. 참고 앱 Lookback의 파일·브랜드·사용자 데이터를 복사하지 않았습니다.

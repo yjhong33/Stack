@@ -1,0 +1,183 @@
+import exifr from "exifr";
+import { localDate, createProject } from "./core.js";
+export const SAMPLE_NAMES = [
+  "cafe day ♡",
+  "Copenhagen",
+  "flowers for you",
+  "with my friends",
+  "slow evening",
+  "little moments",
+];
+export async function decode(blob, max = 1600) {
+  let image;
+  try {
+    image = await createImageBitmap(blob, { imageOrientation: "from-image" });
+    if (Math.max(image.width, image.height) > max) {
+      const ratio = max / Math.max(image.width, image.height),
+        small = await createImageBitmap(image, {
+          resizeWidth: Math.round(image.width * ratio),
+          resizeHeight: Math.round(image.height * ratio),
+          resizeQuality: "high",
+        });
+      image.close();
+      return small;
+    }
+    return image;
+  } catch {
+    const url = URL.createObjectURL(blob);
+    try {
+      image = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = () =>
+          reject(
+            Error("이 사진 형식을 열 수 없어요. JPG 또는 PNG로 바꿔 주세요."),
+          );
+        i.src = url;
+      });
+      const ratio = Math.min(
+        1,
+        max / Math.max(image.naturalWidth, image.naturalHeight),
+      );
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      c.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+      c.getContext("2d").drawImage(image, 0, 0, c.width, c.height);
+      return c;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+export const canvasBlob = (canvas, type = "image/jpeg", q = 0.88) =>
+  new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(Error("이미지를 만들지 못했어요."))),
+      type,
+      q,
+    ),
+  );
+export async function importPhotos(
+  files,
+  { progress = () => {}, signal } = {},
+) {
+  const assets = [],
+    errors = [];
+  let total = 0;
+  for (const [i, file] of [...files].slice(0, 24).entries()) {
+    if (signal?.aborted) throw new DOMException("취소했어요.", "AbortError");
+    try {
+      if (file.size > 40 * 1024 * 1024)
+        throw Error("사진 한 장은 40MB까지 지원해요.");
+      total += file.size;
+      if (total > 200 * 1024 * 1024)
+        throw Error("한 번에 200MB까지 가져올 수 있어요.");
+      const decoded = await decode(file, 800);
+      let meta = {};
+      try {
+        meta =
+          (await exifr.parse(file, {
+            pick: ["DateTimeOriginal", "CreateDate"],
+            reviveValues: true,
+          })) || {};
+      } catch {}
+      const date = localDate(meta.DateTimeOriginal || meta.CreateDate);
+      const c = document.createElement("canvas");
+      const r = Math.min(1, 360 / Math.max(decoded.width, decoded.height));
+      c.width = Math.max(1, Math.round(decoded.width * r));
+      c.height = Math.max(1, Math.round(decoded.height * r));
+      c.getContext("2d").drawImage(decoded, 0, 0, c.width, c.height);
+      const preview = await canvasBlob(c);
+      assets.push({
+        id: crypto.randomUUID(),
+        blob: file,
+        preview,
+        name: file.name.slice(0, 160),
+        date,
+        width: decoded.width,
+        height: decoded.height,
+        importedAt: Date.now(),
+      });
+      decoded.close?.();
+    } catch (e) {
+      errors.push(`${file.name}: ${e.message}`);
+    }
+    progress((i + 1) / Math.min(files.length, 24));
+  }
+  if (files.length > 24) errors.push("한 번에 24장까지만 가져왔어요.");
+  return { assets, errors };
+}
+export async function sampleAssets() {
+  const response = await fetch("./assets/sample-sheet.png");
+  if (!response.ok) throw Error("예시 사진을 불러오지 못했어요.");
+  const sheet = await decode(await response.blob(), 1600);
+  const assets = [];
+  for (let i = 0; i < 6; i++) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    c.getContext("2d").drawImage(
+      sheet,
+      ((i % 3) * sheet.width) / 3,
+      (Math.floor(i / 3) * sheet.height) / 2,
+      sheet.width / 3,
+      sheet.height / 2,
+      0,
+      0,
+      512,
+      512,
+    );
+    const blob = await canvasBlob(c, "image/jpeg", 0.95);
+    assets.push({
+      id: "stack-sample-" + i,
+      blob,
+      preview: blob,
+      name: SAMPLE_NAMES[i],
+      date: null,
+      sample: true,
+      width: 512,
+      height: 512,
+    });
+  }
+  sheet.close?.();
+  return assets;
+}
+export async function migrateLegacy(old) {
+  if (!old?.photos) return null;
+  const samples = await sampleAssets();
+  const assets = [],
+    projects = [];
+  for (const [n, entry] of (old.projects || []).entries()) {
+    if (!entry.draft?.selected?.length) continue;
+    const refs = [];
+    for (const idx of entry.draft.selected) {
+      const a = old.photos[idx];
+      if (!a) continue;
+      let asset;
+      if (a.blob) {
+        asset = { ...a, id: a.id || crypto.randomUUID(), preview: a.blob };
+        delete asset.url;
+      } else asset = samples[a.sample || 0];
+      assets.push(asset);
+      refs.push(asset);
+    }
+    if (!refs.length) continue;
+    const p = createProject(refs, {
+      title: entry.name || "이전 작업",
+      motion: entry.draft.mode || "scatter",
+      theme: entry.draft.theme === "soft" ? "soft" : "classic",
+      caption: entry.draft.caption || "",
+      decoration: entry.draft.deco || "star",
+      sample: refs.every((a) => a.sample),
+    });
+    p.items = p.items.map((item, i) => ({
+      ...item,
+      caption: entry.draft.caption || "",
+      frame: !(entry.draft.rawIds || []).includes(refs[i].id),
+    }));
+    projects.push(p);
+  }
+  return {
+    projects,
+    assets: [...new Map(assets.map((a) => [a.id, a])).values()],
+  };
+}

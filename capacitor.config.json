@@ -1,0 +1,7 @@
+{
+  "appId": "app.stack.photos",
+  "appName": "Stack",
+  "webDir": "dist",
+  "ios": { "contentInset": "automatic", "backgroundColor": "#151719" },
+  "server": { "iosScheme": "capacitor" }
+}

@@ -2,3 +2,8 @@ review/
 Stack-prototype.html
 Stack-source.zip
 node_modules/
+dist/
+Stack-web.zip
+Stack-app-source.zip
+Stack-app.html
+ios/App/CapApp-SPM/symlinks/
