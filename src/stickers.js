@@ -148,18 +148,18 @@ function drawArt(ctx, a, color) {
 /* ---- the shelf ---- */
 export const TEXT_STYLES = {
   plain: "글씨만",
-  neon: "네온",
   outline: "스티커",
   tape: "테이프",
   bubble: "말풍선",
   mark: "형광펜",
+  neon: "네온",
 };
 /** Every sticker people can add, by shelf. Ids are what a project stores. */
 export const SHELVES = {
-  la: { name: "LA", ids: Object.keys(LA) },
   euro: { name: "유럽", ids: Object.keys(EURO) },
   cute: { name: "귀여운", ids: Object.keys(DECOR).map((k) => "d-" + k) },
   basic: { name: "기본", ids: Object.keys(ART) },
+  la: { name: "LA", ids: Object.keys(LA) },
 };
 export const stickerName = (id) =>
   CUT[id]?.name || DECOR[id.slice(2)]?.name || ART[id]?.name || "스티커";

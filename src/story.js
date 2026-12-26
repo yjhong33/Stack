@@ -1,6 +1,5 @@
 import { clamp, place, createProject } from "./core.js";
 import { drawScene } from "./render.js";
-import { drawNight } from "./nightArt.js";
 import { fontCSS } from "./fonts.js";
 import { FONTS } from "./fonts.js";
 
@@ -11,7 +10,7 @@ export const SCENES = [0, 2.1, 5.3, 10.9, 15.2];
 export const END = 17.8;
 export const LINES = [
   "",
-  "분위기를 고르고",
+  "배치를 고르고",
   "날짜를 넘겨 쏙 담고",
   "마음껏 꾸미면",
   "오늘이 한 장의 추억으로",
@@ -27,13 +26,6 @@ const smooth = (t) => {
   return v * v * (3 - 2 * v);
 };
 const mix = (a, b, k) => a + (b - a) * k;
-const WASH = [
-  ["#0e0b20", "#ff5d8f"],
-  ["#0e0b20", "#8a3fb8"],
-  ["#0e0b20", "#2a6fa8"],
-  ["#0e0b20", "#ff5d8f"],
-  ["#0e0b20", "#ff8a5c"],
-];
 const CUTS = [0, 0.36, 0.7, 1, 1.24, 1.42, 1.56, 1.68, 1.8];
 /* The third scene's month, its days beside the 21st, and the day's photos. */
 const MONTH = [
@@ -59,14 +51,14 @@ let set = null;
 /** Pieces the story shows, made once from the example photos. */
 function cast(demo) {
   if (set) return set;
-  const base = demo("sunset");
+  const base = demo("scatter");
   if (!base) return null;
   const blank = createProject([{ id: "" }]).items[0];
   set = {
     base,
-    city: demo("city"),
-    motel: demo("motel"),
-    midnight: demo("midnight"),
+    cascade: demo("cascade"),
+    four: demo("four"),
+    cover: demo("cover"),
     ghosts: base.items.map((_, i) => ({
       ...blank,
       id: "story-" + i,
@@ -80,7 +72,7 @@ function card(c, p, preview, x, y, w, angle = 0, opts) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.shadowColor = "rgba(4,2,14,.34)";
+  c.shadowColor = "rgba(0,0,0,.34)";
   c.shadowBlur = w * 0.09;
   c.shadowOffsetY = w * 0.04;
   c.fillStyle = "#eee";
@@ -97,10 +89,10 @@ function photo(c, preview, item, p, x, y, s, angle = 0, r = 0.08, h = s) {
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.shadowColor = "rgba(4,2,14,.3)";
+  c.shadowColor = "rgba(0,0,0,.3)";
   c.shadowBlur = s * 0.1;
   c.shadowOffsetY = s * 0.04;
-  c.fillStyle = "#2c2546";
+  c.fillStyle = "#292f35";
   c.beginPath();
   c.roundRect(-s / 2, -h / 2, s, h, s * r);
   c.fill();
@@ -118,7 +110,7 @@ function finger(c, x, y, r, a, press = 1) {
   c.beginPath();
   c.arc(x, y, r * press, 0, 7);
   c.fillStyle = "rgba(255,255,255,.62)";
-  c.shadowColor = "rgba(4,2,14,.4)";
+  c.shadowColor = "rgba(0,0,0,.4)";
   c.shadowBlur = r * 0.7;
   c.fill();
   c.shadowColor = "transparent";
@@ -135,21 +127,11 @@ function words(c, text, x, y, px, t, font) {
   c.font = font;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.fillStyle = "#fff4e8";
+  c.fillStyle = "#f4f4f2";
   c.fillText(text, 0, 0);
   c.restore();
 }
 export const sceneAt = (t) => SCENES.findLastIndex((s) => t >= s);
-let night = null; // the night outside, drawn once for each size
-function backdrop(W, H) {
-  if (night?.width !== Math.round(W) || night.height !== Math.round(H)) {
-    night = document.createElement("canvas");
-    night.width = Math.round(W);
-    night.height = Math.round(H);
-    drawNight(night.getContext("2d"), night.width, night.height);
-  }
-  return night;
-}
 /** One picture of the story at `t` seconds. `foot` keeps room for controls. */
 export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   const q = cast(demo);
@@ -158,28 +140,9 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     u = t - SCENES[n],
     room = H - foot,
     U = Math.min(W, room * 0.5625), // one phone-wide unit on any screen
-    X = W / 2,
-    turn = smooth(u / 0.5);
-  /* the room, washed in the colour of the scene */
-  c.drawImage(backdrop(W, H), 0, 0);
-  for (const [k, a] of [
-    [Math.max(0, n - 1), 1 - turn],
-    [n, turn],
-  ]) {
-    const g = c.createRadialGradient(
-      X + Math.sin(t * 0.5) * W * 0.2,
-      room * 0.34,
-      0,
-      X,
-      room * 0.4,
-      Math.max(W, H) * 0.75,
-    );
-    g.addColorStop(0, WASH[k][1]);
-    g.addColorStop(1, WASH[k][1] + "00");
-    c.globalAlpha = a * 0.42;
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
-  }
+    X = W / 2;
+  c.fillStyle = "#151719";
+  c.fillRect(0, 0, W, H);
   c.globalAlpha = 1;
   const items = q.base.items,
     big = Math.min(U * 0.68, room * 0.4),
@@ -192,7 +155,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       c.translate((W - side) / 2, (H - side) / 2);
       preview.photo(c, q.base, items[[0, 2, 3, 1][at % 4]], side);
       c.setTransform(1, 0, 0, 1, 0, 0);
-      c.fillStyle = "rgba(14,8,34,.34)";
+      c.fillStyle = "rgba(12,14,16,.34)";
       c.fillRect(0, 0, W, H);
       c.font = fontCSS("tail", U * 0.27);
       c.textAlign = "center";
@@ -221,8 +184,8 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     ui,
   );
   if (n === 1) {
-    // Swipe: Midnight, City Lights, then Sunset Blvd comes to rest and is chosen.
-    const list = [q.midnight, q.city, q.base, q.motel],
+    // Swipe: Midback, City Lights, then Sunset Blvd comes to rest and is chosen.
+    const list = [q.cover, q.cascade, q.base, q.four],
       pos = spring(u - 0.75, 6) + spring(u - 1.65, 6),
       pick = smooth((u - 2.6) / 0.5),
       come = spring(u, 6);
@@ -303,9 +266,9 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       c.globalAlpha = smooth((k - 0.5) * 2);
       c.translate(X - dock / 2 + next.x, dy - dh / 2 + next.y);
       c.rotate(next.angle);
-      c.strokeStyle = "#ff5d8f";
+      c.strokeStyle = "#9ab5cd";
       c.lineWidth = U * 0.007;
-      c.shadowColor = "rgba(255,93,143,.9)";
+      c.shadowColor = "rgba(0,0,0,.8)";
       c.shadowBlur = U * 0.03;
       c.beginPath();
       c.roundRect(-next.w / 2, -next.h / 2, next.w, next.h, U * 0.012);
@@ -322,7 +285,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         c.fillStyle = "rgba(255,255,255,.18)";
         c.fill();
         c.lineWidth = U * 0.0055;
-        c.strokeStyle = "#fff4e8";
+        c.strokeStyle = "#f4f4f2";
         c.stroke();
       };
     c.textAlign = "center";
@@ -331,7 +294,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       MONTH.forEach((v, i) => {
         const bh = U * (v ? 0.022 + 0.056 * Math.sqrt(v / 7) : 0.01);
         c.globalAlpha = 1 - open;
-        c.fillStyle = v ? "rgba(255,236,224,.5)" : "rgba(255,236,224,.28)";
+        c.fillStyle = v ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.28)";
         c.beginPath();
         c.roundRect(
           left + (wide * (i + 0.5)) / 31 - U * 0.005,
@@ -355,13 +318,13 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
         i = clamp(Math.floor(pos), 0, 5),
         now = mix(TIMES[i][1], (TIMES[i + 1] || TIMES[i])[1], pos - i);
       c.globalAlpha = shown;
-      c.fillStyle = "rgba(255,236,224,.22)";
+      c.fillStyle = "rgba(255,255,255,.22)";
       c.fillRect(left, y - U * 0.0025, wide, U * 0.005);
       TIMES.forEach(([, v], j) => {
-        c.fillStyle = j < full ? "#ff5d8f" : "rgba(255,236,224,.62)";
+        c.fillStyle = j < full ? "#9ab5cd" : "rgba(255,255,255,.62)";
         c.fillRect(at(v) - U * 0.004, y - U * 0.014, U * 0.008, U * 0.028);
       });
-      c.fillStyle = "#cbc1de";
+      c.fillStyle = "#b3bcc4";
       c.font = small(0.031, 500);
       for (const [v, name] of [
         [6, "오전 6시"],
@@ -390,7 +353,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
             c.save();
             c.translate(g * w * 0.7, -h * 0.04);
             c.rotate(g);
-            c.fillStyle = g < 0 ? "#3b3160" : "#51437f";
+            c.fillStyle = g < 0 ? "#3a434b" : "#525e69";
             c.beginPath();
             c.roundRect(-w / 2, -h / 2, w, h, w * 0.14);
             c.fill();
@@ -403,13 +366,13 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
               r = w * 0.115;
             c.beginPath();
             c.arc(w / 2 - r * 1.5, -h / 2 + r * 1.5, r, 0, 7);
-            c.fillStyle = on ? "#ff5d8f" : "rgba(35,29,26,.2)";
+            c.fillStyle = on ? "#9ab5cd" : "rgba(35,29,26,.2)";
             c.fill();
             c.lineWidth = w * 0.017;
-            c.strokeStyle = on ? "#ff5d8f" : "#fff";
+            c.strokeStyle = on ? "#9ab5cd" : "#fff";
             c.stroke();
             if (on) {
-              c.fillStyle = "#2a0716";
+              c.fillStyle = "#151719";
               c.font = small(0.034, 800);
               c.fillText(i + 1, w / 2 - r * 1.5, -h / 2 + r * 1.55);
               c.lineWidth = w * 0.032;
@@ -418,7 +381,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
               c.stroke();
             }
           }
-          c.fillStyle = a < 0.5 ? "#fff4e8" : "#cbc1de";
+          c.fillStyle = a < 0.5 ? "#f4f4f2" : "#b3bcc4";
           c.font = small(a < 0.5 ? 0.04 : 0.034, a < 0.5 ? 700 : 600);
           c.fillText(v.name, 0, h / 2 + U * 0.04);
           c.restore();
@@ -493,17 +456,17 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
       h = (w * 16) / 9,
       steps = [
         { at: 0, set: {} },
-        { at: 0.8, set: { background: "#ff8a5c" } },
-        { at: 1.5, set: { background: "#16405c" } },
-        { at: 2.25, set: { background: "#16405c", tint: "#ffb454" } },
+        { at: 0.8, set: { background: "#a9bfd0" } },
+        { at: 1.5, set: { background: "#26382f" } },
+        { at: 2.25, set: { background: "#26382f", tint: "#e6d6ae" } },
       ],
       add = [
-        ["l-wheel", 0.24, 0.85, 0.2, 0.15, 2.7],
-        ["l-cassette", 0.26, 0.14, 0.93, -0.2, 3],
-        ["l-la", 0.3, 0.5, 0.63, -0.12, 3.3],
+        ["e-tulip", 0.24, 0.85, 0.2, 0.15, 2.7],
+        ["e-camera", 0.26, 0.14, 0.93, -0.2, 3],
+        ["e-bow", 0.3, 0.5, 0.63, -0.12, 3.3],
       ].filter((v) => u > v[5]),
       stickers = [
-        ...q.base.stickers,
+        ...(q.base.stickers || []),
         ...add.map(([kind, size, x, yy, rotation, at]) => ({
           id: kind,
           kind,
@@ -551,8 +514,8 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
     w = Math.min(U * 0.56, room * 0.34),
     y = room * 0.38;
   for (const [p, a] of [
-    [q.city, -1],
-    [q.motel, 1],
+    [q.cascade, -1],
+    [q.four, 1],
     [q.base, 0],
   ])
     card(

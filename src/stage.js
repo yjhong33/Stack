@@ -12,16 +12,15 @@ import {
 } from "./core.js";
 import { drawScene } from "./render.js";
 import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
-import { TEMPLATES, fromTemplate, templateOf } from "./templates.js";
+import { TEMPLATES, example } from "./templates.js";
 import { Spring, Speed, calm } from "./motion.js";
-import { drawNight } from "./nightArt.js";
 import { SCENES, END, sceneAt, drawStory } from "./story.js";
 import * as pick from "./picker.js";
 
 /* The live canvas: what you see is drawn by the same code as saved files, and
    photos, captions and stickers are edited directly on it. */
 
-const ACCENT = "#ff6f9c";
+const ACCENT = "#9ab5cd";
 export const THEME_IDS = Object.keys(STYLES);
 export const themesFor = (p) => (isLook2(p) ? THEME_IDS : Object.keys(THEMES));
 const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
@@ -215,7 +214,7 @@ function piece(c, W, H, u) {
     if (!q || (S.focus >= 0 && k)) continue;
     c.save();
     c.translate(px(R.x + k * (goal.w + 16) + page.value), px(R.y));
-    c.shadowColor = "rgba(4,2,14,.6)";
+    c.shadowColor = "rgba(0,0,0,.45)";
     c.shadowBlur = px(11);
     c.shadowOffsetY = px(2);
     c.fillStyle =
@@ -370,7 +369,7 @@ function stage(c, W, H, u) {
     c.globalAlpha = a;
     c.drawImage(soft, 0, 0, px(W), px(H));
     c.globalAlpha = a * 0.62;
-    c.fillStyle = "#0e0b20";
+    c.fillStyle = "#0e1012";
     c.fillRect(-px(W), -px(H), px(W * 3), px(H * 3));
     c.restore();
     if (turn.value)
@@ -412,20 +411,9 @@ function stage(c, W, H, u) {
 const demos = new Map();
 export function demo(id) {
   if (!demos.has(id)) {
-    const t = templateOf(id),
-      all = [...S.assets.values()].filter((a) => a.sample),
-      order = [1, 0, 4, 3, 2, 5];
+    const all = [...S.assets.values()].filter((a) => a.sample);
     if (!all.length) return null;
-    demos.set(
-      id,
-      fromTemplate(
-        id,
-        Array.from(
-          { length: Math.min(t.max, 12) },
-          (_, i) => all[order[i % order.length]],
-        ),
-      ),
-    );
+    demos.set(id, example(id, all));
   }
   return demos.get(id);
 }
@@ -482,7 +470,11 @@ function mini(c, kind, a, W, H) {
   else if (kind === "theme")
     drawScene(c, sampleOf(p, { theme: a }), W, H, preview);
   else if (kind === "paper")
-    c.drawImage(preview.ground({ ...p, pattern: a }, W * 2, H * 2), 0, 0);
+    c.drawImage(
+      preview.ground({ ...p, pattern: a, motion: "scatter" }, W * 2, H * 2),
+      0,
+      0,
+    );
 }
 let revision = 0;
 /** Something in the piece changed: every small picture is drawn again. */
@@ -498,7 +490,7 @@ function schedule() {
     draw();
   });
 }
-const FIXED = ["tpl", "art", "night"]; // independent of the open piece
+const FIXED = ["tpl", "art"]; // independent of the open piece
 let loaded = 0;
 export const fresh = () => {
   loaded++;
@@ -525,18 +517,10 @@ function draw() {
       waiting = true;
       continue;
     }
-    if (
-      !S.p &&
-      !["tpl", "art", "reel", "draft", "ambient", "night"].includes(kind)
-    )
-      continue;
+    if (!S.p && !["tpl", "art", "reel", "draft"].includes(kind)) continue;
     const W = Math.round(cv.clientWidth * k),
       H = Math.round(cv.clientHeight * k);
     if (!W || !H) continue;
-    if (kind === "ambient") {
-      ambient(cv);
-      continue;
-    }
     const sig = FIXED.includes(kind)
       ? `${loaded}|${cv.dataset.t}|${W}|${H}|${showing ? showTime : ""}`
       : `${revision}|${S.focus}|${S.scene}|${cv.dataset.t}|${W}|${H}`;
@@ -552,7 +536,6 @@ function draw() {
     c.clearRect(0, 0, W, H);
     c.save();
     if (kind === "stage") stage(c, cv.clientWidth, cv.clientHeight, k);
-    else if (kind === "night") drawNight(c, W, H);
     else if (kind === "reel") reel(c, W, H, k);
     else if (kind === "loop")
       drawScene(c, S.p, W, H, preview, { time: loopTime });
@@ -564,30 +547,6 @@ function draw() {
     if (kind === "stage") cv.dataset.ready = String(preview.ready(S.p));
   }
   if (waiting && !g) schedule();
-}
-/** The colours of the piece, blurred by CSS, light the room behind it. */
-function ambient(cv) {
-  const p =
-    S.route === "home" || S.route === "intro"
-      ? demo(TEMPLATES[S.tpl]?.id)
-      : S.route === "browse"
-        ? pick.draft()
-        : S.p || demo(TEMPLATES[S.tpl]?.id);
-  if (!p) return;
-  const sig = `${loaded}|${revision}|${p.id}|${p.items.length}|${S.scene}`;
-  if (cv.sig === sig) return;
-  cv.sig = sig;
-  const [w, h] = [36, Math.round(36 / ratio(p))];
-  cv.width = w;
-  cv.height = h;
-  drawScene(
-    cv.getContext("2d"),
-    { ...p, stickers: [] },
-    w,
-    h,
-    preview,
-    S.route === "edit" ? { scene: S.scene } : {},
-  );
 }
 /* ---- motion ---- */
 let introFrom = 0;

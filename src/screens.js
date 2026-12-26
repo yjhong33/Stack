@@ -372,11 +372,11 @@ const custom = (i, value, on) =>
 const INKS = {
   "#fffdf8": "하양",
   "#231d1a": "먹",
-  "#ff4f93": "네온 핑크",
-  "#ff9a3d": "노을",
-  "#f6c945": "가로등",
-  "#22c9c0": "민트 네온",
-  "#9a7bff": "라일락",
+  "#c9414f": "체리",
+  "#c96f4a": "테라코타",
+  "#e0ad4a": "머스터드",
+  "#7d947a": "세이지",
+  "#8fb0c9": "스카이",
   "#2f55a8": "코발트",
 };
 const ARTS = {
@@ -529,7 +529,7 @@ function settings() {
   return `<section class="page settings">${head(ib("go:home", "back", "뒤로"), "설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("tour-replay", "sample", "사용법 다시 보기")}${row("replay", "film", "인트로 다시 보기")}</div><div class="glass">${row("backup", "library", "전체 작업 백업", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "백업에서 복원")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("go:privacy", "words", "개인정보 처리방침")}</div></div><p class="about">사진은 이 기기 안에만 있어요<br>Stack 1.2.0</p></section>`;
 }
 const privacy = () =>
-  `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 넘겨 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>예시 사진과 글꼴</h2><p>예시 사진은 제작 과정에서 생성한 이미지예요. 글꼴은 모두 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One을 써요.</p></div></section>`;
+  `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 넘겨 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>예시 사진과 글꼴</h2><p>예시 사진은 제작 과정에서 생성한 이미지예요. 글꼴은 대부분 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One, Monoton을 써요. Yellowtail은 Apache License 2.0이에요.</p></div></section>`;
 
 /* ---- sheets ---- */
 const bar = (title, right = "", tag = "") =>
@@ -618,7 +618,7 @@ function low() {
               )
             : ""),
         N > 1 && !["grid", "strip"].includes(p.motion)
-          ? btn("shuffle", icon("shuffle", 20) + "섞기", "txt acc with")
+          ? btn("shuffle", icon("shuffle", 20) + "다시 놓기", "txt acc with")
           : "",
       ];
     }
@@ -875,7 +875,7 @@ const pages = { intro, home, browse, edit, library, settings, privacy };
 export function screen() {
   const small = size(),
     dim = ["menu", "out", "wait"].includes(S.sheet);
-  let html = `<canvas data-t="night" class="night ${["home", "intro"].includes(S.route) ? "" : "calm"}" data-key="night" aria-hidden="true"></canvas><canvas data-t="ambient" class="ambient" data-key="ambient" aria-hidden="true"></canvas><div class="view ${small}" data-key="v-${S.route}" ${dim || S.peek || S.tour ? "inert" : ""}>${pages[S.route]()}</div>`;
+  let html = `<div class="view ${small}" data-key="v-${S.route}" ${dim || S.peek || S.tour ? "inert" : ""}>${pages[S.route]()}</div>`;
   if (dim)
     html += `<button type="button" class="dim" data-key="dim" data-a="shut" tabindex="-1" aria-hidden="true"></button><div class="sheet modal ${S.sheet} ${small}" data-key="s-${S.sheet}" role="dialog" aria-modal="true">${modal()}</div>`;
   else if (S.sheet && S.route === "edit") {

@@ -3,12 +3,12 @@ import { localDate, createProject } from "./core.js";
 /** Photos per import. They are sorted by day first and chosen afterwards. */
 const MANY = 60;
 export const SAMPLE_NAMES = [
-  "야자수 길",
-  "언덕 위 야경",
-  "네온 모텔",
-  "오픈카",
-  "밤의 부두",
-  "심야 다이너",
+  "느린 아침",
+  "코펜하겐",
+  "꽃 한 다발",
+  "우리",
+  "저녁 바다",
+  "골목 자전거",
 ];
 export async function decode(blob, max = 1600) {
   let image;

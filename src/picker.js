@@ -143,7 +143,7 @@ export function drawDraft(c, W, H, u, preview) {
       .prepare({ ...p, items: p.items.filter((i) => !i.ghost) })
       .catch(() => {});
   c.translate(box.x, box.y);
-  c.shadowColor = "rgba(4,2,14,.55)";
+  c.shadowColor = "rgba(0,0,0,.55)";
   c.shadowBlur = 10 * u;
   c.shadowOffsetY = 3 * u;
   c.fillStyle = "#ddd";
@@ -170,9 +170,9 @@ export function drawDraft(c, W, H, u, preview) {
   if (next && S.pick?.days.length) {
     c.translate(next.x - box.x, next.y - box.y);
     c.rotate(next.angle);
-    c.strokeStyle = "#ff5d8f";
+    c.strokeStyle = "#9ab5cd";
     c.lineWidth = 2.5;
-    c.shadowColor = "rgba(255,93,143,.9)";
+    c.shadowColor = "rgba(0,0,0,.8)";
     c.shadowBlur = 9 * u;
     c.beginPath();
     c.roundRect(-next.w / 2, -next.h / 2, next.w, next.h, 5);

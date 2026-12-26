@@ -1,32 +1,31 @@
 /* Lettering for captions and text stickers. All files are bundled, SIL OFL. */
 export const FONTS = {
-  tail: { name: "Sunset", family: "StackTail", scale: 1.16, ko: "StackHand" },
-  neon: { name: "Neon", family: "StackNeon", scale: 0.86, ko: "StackBold" },
+  tail: { name: "Diner", family: "StackTail", scale: 1.16, ko: "StackHand" },
   hand: { name: "펜글씨", family: "StackHand", scale: 1.3 },
   italic: {
-    name: "Hollywood",
+    name: "Paris",
     family: "StackItalic",
     weight: 600,
     scale: 0.98,
     ko: "StackBold",
   },
-  vibes: { name: "Malibu", family: "StackVibes", scale: 1.42, ko: "StackHand" },
+  vibes: { name: "Amélie", family: "StackVibes", scale: 1.42, ko: "StackHand" },
   serif: {
-    name: "Silver Lake",
+    name: "Vienna",
     family: "StackSerif",
     weight: 600,
     scale: 1.14,
     ko: "StackBold",
   },
   dancing: {
-    name: "Venice",
+    name: "Ciao",
     family: "StackDancing",
     weight: 700,
     scale: 1.12,
     ko: "StackHand",
   },
   pacifico: {
-    name: "Pacific",
+    name: "Gelato",
     family: "StackPacifico",
     scale: 0.94,
     ko: "StackRound",
@@ -44,6 +43,7 @@ export const FONTS = {
   flower: { name: "꽃잎", family: "StackFlower", scale: 1.1 },
   bold: { name: "굵게", family: "StackBold", scale: 1.05 },
   clean: { name: "고딕", family: "StackUI", weight: 600, scale: 0.88 },
+  neon: { name: "Neon", family: "StackNeon", scale: 0.86, ko: "StackBold" },
 };
 export const fontCSS = (id, px) => {
   const f = FONTS[id] || FONTS.hand;

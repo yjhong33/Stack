@@ -10,6 +10,8 @@ import {
   captionFor,
   fontFor,
   isLook2,
+  light,
+  STYLES,
   perScene,
   timeline,
 } from "./core.js";
@@ -634,10 +636,13 @@ function addWords() {
   const card = S.focus >= 0;
   addSticker({
     kind: "text",
-    text: "Good night",
+    text: "Good day",
     font: S.lastFont || "tail",
-    style: "neon",
-    color: "#ff4f93",
+    style: "plain",
+    color:
+      card || light(S.p.background || STYLES[S.p.theme]?.bg || "#eeeeee") > 0.55
+        ? "#231d1a"
+        : "#fffdf8",
     size: card ? 0.13 : 0.1,
     x: 0.5,
     y: card ? 0.2 : 0.3,
