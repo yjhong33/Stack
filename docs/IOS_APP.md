@@ -52,6 +52,10 @@ npm run ios:sync
 - `CapacitorView.swift`의 브리지에 플러그인을 등록했고, Swift 파일을 Xcode Sources에 연결했다. Photos 접근 문구를 Info.plist에 넣었다.
 - Filesystem/Share를 통해 파일을 앱 캐시에 만들고 iOS 공유 시트를 연다. 사진첩에 자동 저장하지는 않는다. 공유 메뉴에서 기기가 제공하는 저장 동작을 선택한다.
 
+## 출시
+
+첫 버전은 iPhone 전용이다(`TARGETED_DEVICE_FAMILY = 1`). 공유 메뉴의 이미지 저장에 필요한 사진 추가 문구도 Info.plist에 있다. 스토어 문구, 스크린샷, 웹페이지는 `store/`에 있다.
+
 ## 검증 범위
 
 Cloud/Linux에서 웹 빌드·테스트와 `cap sync ios`를 실행한다. Xcode 컴파일, 코드 서명, 실제 iPhone의 PhotoKit 권한·HEIC·iCloud·클립보드·공유·영상 코덱·메모리는 Mac/iPhone에서 확인해야 한다. Cloud의 동기화 성공을 Xcode 빌드 성공으로 표시하지 않는다.
