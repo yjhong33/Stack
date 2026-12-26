@@ -20,11 +20,11 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.waitForTimeout(500);
   assert.notEqual(await look(), one, "the story moves");
   await tap("story:1");
-  await t.until(async () => /분위기/.test(await line()), "second scene");
+  await t.until(async () => /배치를 고르고/.test(await line()), "second scene");
   await tap("story:1");
   await t.until(async () => /날짜/.test(await line()), "third scene");
   await tap("story:-1");
-  await t.until(async () => /분위기/.test(await line()), "back one scene");
+  await t.until(async () => /배치를 고르고/.test(await line()), "back one scene");
   for (let i = 0; i < 4; i++) {
     if (await page.locator('[data-a="start"]').count()) break;
     await tap("story:1");
