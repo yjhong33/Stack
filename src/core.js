@@ -4,6 +4,8 @@ export const MODES = {
   scatter: "스크랩",
   stack: "스택",
   grid: "그리드",
+  booth: "액자 네 컷",
+  cuts: "세로 네 컷",
   strip: "포토부스",
   cover: "매거진",
   cascade: "하루 기록",
@@ -110,6 +112,7 @@ export const TINTS = {
 };
 export const PATTERNS = {
   sun: "햇살",
+  photo: "내 사진",
   plain: "종이",
   stripe: "스트라이프",
   check: "체크",
@@ -316,6 +319,24 @@ export const STYLES = {
     look: "orig",
   },
 };
+Object.assign(STYLES, {
+  check: {
+    name: "Check",
+    family: "check",
+    bg: "#a3bdd1",
+    card: "#a9ab45",
+    ink: "#8d2a3b",
+    look: "booth",
+  },
+  cut: {
+    name: "Four Cut",
+    family: "slim",
+    bg: "#d9b9bf",
+    card: "#17171a",
+    ink: "#fffaf0",
+    look: "orig",
+  },
+});
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -327,8 +348,18 @@ export const LOOKS = {
     filter: "saturate(.62) contrast(.86) brightness(1.07)",
   },
   mono: { name: "흑백", filter: "grayscale(1) contrast(1.12)" },
+  booth: {
+    name: "필름 흑백",
+    filter: "grayscale(1) contrast(1.2) brightness(1.05) sepia(.2)",
+  },
 };
 export const isLook2 = (p) => p.look === 2;
+/** Layouts that print their photos on one shared sheet of paper. */
+export const isCut = (p) =>
+  isLook2(p) && ["strip", "booth", "cuts"].includes(p.motion);
+/** The two that carry one line of writing at the foot of the sheet. */
+export const hasLine = (p) =>
+  isLook2(p) && ["booth", "cuts"].includes(p.motion);
 /** The filter name used when a photo has no filter of its own. */
 export const defaultLook = (p) =>
   p.filter > 0 ? STYLES[p.theme].look : "orig";
@@ -418,7 +449,7 @@ export function createProject(assets = [], extra = {}) {
   };
 }
 export function perScene(p) {
-  if (p.motion === "grid") return 4;
+  if (["grid", "booth", "cuts"].includes(p.motion)) return 4;
   if (p.motion === "strip") return isLook2(p) ? 8 : 4;
   if (p.motion === "scatter") return 6;
   if (p.motion === "cover") return 3;
@@ -530,6 +561,47 @@ const rnd = (n) => {
   const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
   return (v - Math.floor(v)) * 2 - 1;
 };
+export const RING = 0.07; // the checked border, by the width inside it
+/** One sheet: two by two in a wide mount, or a long strip of four. */
+function onSheet(p, W, H, n, i) {
+  const two = p.motion === "booth",
+    e = STYLES[p.theme].family === "check" ? RING : 0,
+    cols = two && n > 1 ? 2 : 1,
+    rows = Math.ceil(n / cols),
+    gap = two ? 0.016 : 0.04,
+    block = two ? 0.74 : 0.86,
+    cw = (block - gap * (cols - 1)) / cols,
+    ch = cw * (two ? 1.36 : 0.74),
+    top = two ? 0.15 : 0.07,
+    tall = top + rows * ch + (rows - 1) * gap + (two ? 0.21 : 0.27),
+    u = Math.min(
+      (W * (two ? 0.78 : n === 1 ? 0.74 : 0.56)) / (1 + 2 * e),
+      (H * (two ? 0.72 : 0.9)) / (tall + 2 * e),
+    ),
+    angle = (two ? 0.045 : -0.035) * (p.tilt ?? 1),
+    row = Math.floor(i / cols),
+    last = Math.min(cols, n - row * cols),
+    dx = ((i % cols) - (last - 1) / 2) * (cw + gap) * u,
+    dy = (top + row * (ch + gap) + ch / 2 - tall / 2) * u,
+    cx = W / 2,
+    cy = H / 2;
+  return {
+    w: cw * u,
+    h: ch * u,
+    x: cx + Math.cos(angle) * dx - Math.sin(angle) * dy,
+    y: cy + Math.sin(angle) * dx + Math.cos(angle) * dy,
+    angle,
+    sheet: {
+      cx,
+      cy,
+      u,
+      e,
+      tall,
+      // The dark film between photos that touch.
+      film: two && [block, top, rows * ch + (rows - 1) * gap],
+    },
+  };
+}
 /** Look 2 arrangement. Deterministic, so preview and saved files match. */
 export function layout2(p, W, H, n, i) {
   const seed = (p.seed || 0) * 53,
@@ -571,6 +643,7 @@ export function layout2(p, W, H, n, i) {
       },
     };
   }
+  if (hasLine(p)) return onSheet(p, W, H, n, i);
   let w,
     x,
     y,
@@ -672,6 +745,7 @@ export function place(p, W, H, n, i) {
     g = layout2(p, W, H - top, n, i);
   g.y += top;
   if (g.strip) g.strip.cy += top;
+  if (g.sheet) g.sheet.cy += top;
   return g;
 }
 /** Card proportions: height and photo box [x, y, w, h], by card width. */
@@ -680,6 +754,10 @@ export function cardShape(p, item, strip = false) {
     return item.frame
       ? { h: 1.24, box: [0.052, 0.052, 0.896, 0.896], text: 1.138 }
       : { h: 1, box: [0, 0, 1, 1], text: 0 };
+  if (strip && hasLine(p)) {
+    const h = p.motion === "booth" ? 1.36 : 0.74;
+    return { h, box: [0, 0, 1, h], text: 0 };
+  }
   if (strip) return { h: 1.1, box: [0.07, 0.07, 0.86, 0.86], text: 1.02 };
   const { family } = STYLES[p.theme];
   if (family === "bare") return { h: 1.24, box: [0, 0, 1, 1.24], text: 0 };
@@ -694,6 +772,7 @@ export function cardShape(p, item, strip = false) {
     travel: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
     cherry: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
     party: { h: 1.24, box: [0.075, 0.075, 0.85, 0.85], text: 1.065 },
+    check: { h: 1.24, box: [0.11, 0.11, 0.78, 0.85], text: 1.065 },
     slim: { h: 1.24, box: [0.05, 0.05, 0.9, 1.0], text: 1.142 },
     stamp: { h: 1.2, box: [0.11, 0.11, 0.78, 0.86], text: 1.03 },
     postcard: { h: 0.76, box: [0.045, 0.045, 0.91, 0.56], text: 0.68 },
@@ -768,6 +847,11 @@ export function safeProject(p) {
     throw Error("작업 설정이 올바르지 않아요.");
   if (p.look !== undefined && p.look !== 2)
     throw Error("지원하지 않는 작업 형식이에요.");
+  if (
+    p.line !== undefined &&
+    (typeof p.line !== "string" || p.line.length > 80)
+  )
+    throw Error("작업 설정이 올바르지 않아요.");
   validateStickers(p.stickers);
   for (const i of p.items) {
     validateStickers(i.stickers);

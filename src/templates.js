@@ -1,4 +1,17 @@
 import { createProject } from "./core.js";
+/** Coloured paper with a word on it, taped to the page. */
+const scrap = (style, text, x, y, size, rotation) => ({
+  id: "t-" + style,
+  kind: "text",
+  text,
+  font: "hand",
+  style,
+  color: "#3a2320",
+  x,
+  y,
+  size,
+  rotation,
+});
 /* Starting points. Each one is an ordinary project: everything stays editable. */
 export const TEMPLATES = [
   {
@@ -76,6 +89,35 @@ export const TEMPLATES = [
       pattern: "sun",
     },
   },
+  {
+    id: "booth",
+    from: 1,
+    name: "체크 액자",
+    line: "체크 액자에 담는 흑백 네 컷",
+    max: 4,
+    set: {
+      motion: "booth",
+      theme: "check",
+      pattern: "photo",
+      stickers: [
+        scrap("heart", "오늘", 0.2, 0.17, 0.075, -0.16),
+        scrap("note", "많이 웃은 하루", 0.69, 0.855, 0.05, -0.09),
+      ],
+    },
+  },
+  {
+    id: "cuts",
+    from: 4,
+    name: "네 컷",
+    line: "세로로 이어지는 네 컷",
+    max: 4,
+    set: {
+      motion: "cuts",
+      theme: "cut",
+      background: "#d9b9bf",
+      pattern: "sun",
+    },
+  },
 ];
 export const templateOf = (id) =>
   TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
@@ -84,7 +126,7 @@ export function fromTemplate(id, assets = [], extra = {}) {
   const t = templateOf(id);
   return createProject(assets, {
     max: t.max,
-    ...t.set,
+    ...structuredClone(t.set),
     ...extra,
   });
 }
@@ -96,6 +138,7 @@ export function example(id, photos) {
     ),
     p = fromTemplate(id, list);
   p.font = "caveat";
+  p.line = "our little days";
   p.items.forEach((item, i) => {
     // The large photo of a magazine page has others lying on its caption.
     item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";

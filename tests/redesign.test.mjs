@@ -42,7 +42,7 @@ test("1 to 24 photos stay inside the picture in every layout, theme and ratio", 
             seen += count;
             for (let i = 0; i < count; i++) {
               const g = layout2(p, W, H, count, i),
-                h = g.strip ? g.h : g.w * cardShape(p, p.items[i]).h,
+                h = g.strip || g.sheet ? g.h : g.w * cardShape(p, p.items[i]).h,
                 c = Math.abs(Math.cos(g.angle)),
                 s = Math.abs(Math.sin(g.angle)),
                 hw = (g.w * c + h * s) / 2,
@@ -62,6 +62,28 @@ test("1 to 24 photos stay inside the picture in every layout, theme and ratio", 
   }
 });
 
+test("a shared sheet stays inside the picture, however it leans", () => {
+  for (const [W, H, ratio] of [
+    [1080, 1920, "9:16"],
+    [1080, 1350, "4:5"],
+    [1080, 1080, "1:1"],
+  ])
+    for (const motion of ["booth", "cuts"])
+      for (const theme of ["check", "cut"])
+        for (const tilt of [0, 1, 2])
+          for (let n = 1; n <= 4; n++) {
+            const p = project(n, { motion, ratio, theme, tilt }),
+              { angle, sheet } = layout2(p, W, H, n, 0),
+              w = sheet.u * (1 + 2 * sheet.e),
+              h = sheet.u * (sheet.tall + 2 * sheet.e),
+              c = Math.cos(angle),
+              s = Math.abs(Math.sin(angle)),
+              at = `${ratio} ${motion} ${theme} ${tilt} n=${n}`;
+            assert.ok(w * c + h * s < W, at);
+            assert.ok(w * s + h * c < H, at);
+          }
+});
+
 test("work and backups from before the redesign still validate, bad new fields do not", () => {
   const old = project(3);
   delete old.look;
@@ -70,6 +92,8 @@ test("work and backups from before the redesign still validate, bad new fields d
   Object.assign(now.items[0], { filter: "mono", font: "clean" });
   assert.doesNotThrow(() => safeProject(clone(now)));
   for (const damage of [
+    (p) => (p.line = "가".repeat(81)),
+    (p) => (p.line = 3),
     (p) => (p.look = 3),
     (p) => (p.items[0].filter = "url(#x)"),
     (p) => (p.items[0].font = "evil"),

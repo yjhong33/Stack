@@ -10,6 +10,8 @@ import {
   RATIOS,
   timeline,
   isLook2,
+  isCut,
+  hasLine,
   defaultLook,
   captionFor,
   fontFor,
@@ -114,13 +116,13 @@ export const today = (d = new Date()) =>
 /** Templates by column, so that both sides of the feed end level. */
 const COLUMNS = {
   2: [
-    [0, 3, 5],
-    [1, 2, 4],
+    [0, 7, 3, 5],
+    [1, 6, 2, 4],
   ],
   3: [
-    [0, 5],
-    [1, 4],
-    [3, 2],
+    [0, 6],
+    [7, 1, 5],
+    [4, 3, 2],
   ],
 };
 function home() {
@@ -624,7 +626,7 @@ function low() {
     tag = foc ? "이 사진만" : "사진 전체",
     all = foc && N > 1 ? btn("apply-all", "전체에 적용", "txt acc") : "",
     item = scope[0],
-    strip = p.motion === "strip" && look2,
+    strip = isCut(p),
     sel = selected();
   switch (S.sheet) {
     case "photos": {
@@ -679,7 +681,7 @@ function low() {
                 )
               : ""
           }${
-            N > 1 && !["grid", "strip"].includes(p.motion)
+            N > 1 && !["grid", "strip", "booth", "cuts"].includes(p.motion)
               ? ib("shuffle", "shuffle", "사진 배치 섞기", "", "glass")
               : ""
           }</div>`,
@@ -752,12 +754,12 @@ function low() {
     }
     case "frame": {
       const on = same((i) => i.frame),
-        tint = foc ? item.tint || p.tint || "" : p.tint || "",
+        tint = foc && !strip ? item.tint || p.tint || "" : p.tint || "",
         own = look2 ? STYLES[p.theme].cards?.[0] || STYLES[p.theme].card : "";
       return [
         "프레임",
         (strip
-          ? '<p class="note">포토부스는 사진을 띠 하나에 이어 붙여요</p>'
+          ? '<p class="note">사진이 종이 한 장에 함께 담겨요. 종이 색을 골라 보세요</p>'
           : seg(
               [
                 ["frame:1", "필름 카드", on === true],
@@ -786,8 +788,8 @@ function low() {
           Object.entries(LOOKS).map(([id, l]) => ({
             a: "look:" + id,
             t: "look|" + id,
-            w: 76,
-            h: 88,
+            w: 62,
+            h: 74,
             name: l.name,
             on: on === id,
           })),
@@ -797,6 +799,13 @@ function low() {
       ];
     }
     case "text": {
+      if (hasLine(p))
+        return [
+          "종이 문구",
+          `<input type="text" data-i="caption" data-key="line" aria-label="종이 아래 문구" maxlength="40" value="${esc(p.line || "")}" placeholder="종이 아래에 적을 문구" autocomplete="off" enterkeyhint="done">${fontRow("font", p.font)}`,
+          "",
+          "사진 전체",
+        ];
       const hidden = !item.frame && !strip;
       return [
         "문구",

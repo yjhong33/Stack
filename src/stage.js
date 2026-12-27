@@ -7,7 +7,10 @@ import {
   clamp,
   cropRect,
   isLook2,
+  isCut,
+  hasLine,
   timeline,
+  place,
   playEnd,
   sceneOf,
 } from "./core.js";
@@ -24,10 +27,11 @@ import * as pick from "./picker.js";
    photos, captions and stickers are edited directly on it. */
 
 const ACCENT = "#9ab5cd";
-export const THEME_IDS = Object.keys(STYLES);
+export const THEME_IDS = [
+  ...new Set(["classic", "check", "cut", ...Object.keys(STYLES)]),
+];
 export const themesFor = (p) => (isLook2(p) ? THEME_IDS : Object.keys(THEMES));
 const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
-const isCut = (p) => p.motion === "strip" && isLook2(p);
 const mix = (a, b, k) => a + (b - a) * k;
 
 let hits = [],
@@ -330,7 +334,7 @@ function oneCard(c, W, H, u, i, shift, k) {
   );
   c.rotate(from.angle * (1 - k));
   c.translate(-w / 2, -h / 2);
-  if (cut) {
+  if (cut && !hasLine(S.p)) {
     c.fillStyle = S.p.tint || STYLES[S.p.theme].card;
     c.fillRect(0, 0, w, h);
   }
@@ -831,7 +835,7 @@ function hit({ x, y, W, H }) {
   }
   if (out) return { zone: "out" };
   const f = cardAt(lx, ly);
-  if (!f) return { zone: "ground" };
+  if (!f) return { zone: onPaper(lx, ly, B) ? "paper" : "ground" };
   const q = cardShape(S.p, S.p.items[f.c.index], isCut(S.p));
   return {
     zone:
@@ -840,6 +844,19 @@ function hit({ x, y, W, H }) {
         : "photo",
     card: f.c.index,
   };
+}
+/** On the shared sheet, beside its photos. */
+function onPaper(x, y, B) {
+  if (!hasLine(S.p)) return false;
+  const { count } = timeline(S.p).groups[S.scene] || {},
+    g = count && place(S.p, B.w, B.h, count, 0);
+  if (!g) return false;
+  const { cx, cy, u, e, tall } = g.sheet,
+    c = Math.cos(g.angle),
+    s = Math.sin(g.angle),
+    dx = (x - cx) * c + (y - cy) * s,
+    dy = (y - cy) * c - (x - cx) * s;
+  return Math.abs(dx) < u * (0.5 + e) && Math.abs(dy) < u * (tall / 2 + e);
 }
 const snap = (r) => {
   const n = (Math.round(r / (Math.PI / 2)) * Math.PI) / 2,
@@ -1103,8 +1120,8 @@ export function up(e) {
   if (was.zone === "ground") {
     spot = { x: was.p.x, y: was.p.y };
     app.nextColor();
-  } else if (was.card >= 0)
-    openCard(was.card, was.zone === "text" ? "text" : "");
+  } else if (was.zone === "paper") app.open("text");
+  else if (was.card >= 0) openCard(was.card, was.zone === "text" ? "text" : "");
   else if (S.sheet) app.shut();
 }
 export function wheel(e) {

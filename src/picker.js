@@ -4,6 +4,7 @@ import {
   clamp,
   createProject,
   perScene,
+  isCut,
   place,
   cardShape,
   timeline,
@@ -131,7 +132,7 @@ export function spots(W, H) {
     box: { x, y, w, h },
     list: p.items.slice(g.offset, g.offset + g.count).map((item, i) => {
       const q = place(p, w, h, g.count, i),
-        tall = q.w * cardShape(p, item, p.motion === "strip").h;
+        tall = q.w * cardShape(p, item, isCut(p)).h;
       return { item, x: x + q.x, y: y + q.y, w: q.w, h: tall, angle: q.angle };
     }),
   };

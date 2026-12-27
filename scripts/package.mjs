@@ -22,11 +22,13 @@ html = html
   .replaceAll("assets/icon-192.png", icon)
   .replace(
     '<link rel="stylesheet" href="app.css">',
-    "<style>" + css + "</style>",
+    // Functions, because "$&" inside the code would mean something in a string.
+    () => "<style>" + css + "</style>",
   )
   .replace(
     '<script type="module" src="app.js"></script>',
-    '<script>globalThis.STACK_PORTABLE=true;</script><script type="module">' +
+    () =>
+      '<script>globalThis.STACK_PORTABLE=true;</script><script type="module">' +
       js +
       "</script>",
   );
@@ -46,7 +48,8 @@ const licenses = (
   .replaceAll(">", "&gt;");
 html = html.replace(
   "</body>",
-  `<template id="stack-licenses"><pre>${licenses}</pre></template></body>`,
+  () =>
+    `<template id="stack-licenses"><pre>${licenses}</pre></template></body>`,
 );
 await writeFile("Stack-app.html", html);
 console.log("Stack-app.html packaged:", Buffer.byteLength(html), "bytes");

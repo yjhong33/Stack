@@ -9,6 +9,8 @@ import {
   captionFor,
   fontFor,
   isLook2,
+  hasLine,
+  isCut,
   light,
   STYLES,
   perScene,
@@ -468,6 +470,7 @@ async function start(assets, extra = {}) {
     id: crypto.randomUUID(),
     items: createProject(assets).items,
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
+    line: main ? main.replaceAll("-", ".") : own ? "" : "our little days",
     ...(own ? {} : { sample: true, font: "caveat" }),
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -532,7 +535,7 @@ const scope = (p) => (S.focus >= 0 ? [p.items[S.focus]] : p.items);
 function setTint(v) {
   app.edit(
     (p) => {
-      if (S.focus >= 0) {
+      if (S.focus >= 0 && !isCut(p)) {
         if (v) p.items[S.focus].tint = v;
         else delete p.items[S.focus].tint;
       } else {
@@ -556,12 +559,18 @@ function showTones() {
   }, 3600);
   app.render();
 }
+/** A colour cannot be seen behind a photo, so choosing one takes it away. */
+const setGround = (v, opts) =>
+  app.edit((p) => {
+    p.background = v;
+    if (p.pattern === "photo") p.pattern = "sun";
+  }, opts);
 /** A tap on the background moves on to the next colour. */
 app.nextColor = () => {
   const list = Object.keys(BACKGROUNDS).slice(1),
     at = list.indexOf(S.p.background),
     next = list[(at + 1) % list.length];
-  app.edit((p) => (p.background = next), { key: "tone" });
+  setGround(next, { key: "tone" });
   if (S.sheet) app.render();
   else showTones();
 };
@@ -1118,7 +1127,7 @@ const actions = {
   tilt: (v) => app.edit((p) => (p.tilt = [0.25, 1, 2][v])),
   pattern: (v) => app.edit((p) => (p.pattern = v)),
   tone: (v) => {
-    app.edit((p) => (p.background = v), { key: "tone" });
+    setGround(v, { key: "tone" });
     showTones();
   },
   tint: (v) => setTint(v),
@@ -1141,7 +1150,7 @@ const actions = {
     app.edit((p) => (p.look = 2));
     app.toast("새 디자인으로 바꿨어요", true);
   },
-  background: (v) => app.edit((p) => (p.background = v)),
+  background: (v) => setGround(v),
   frame: (v) => app.edit((p) => scope(p).forEach((i) => (i.frame = v === "1"))),
   look: (v) =>
     app.edit((p) =>
@@ -1163,7 +1172,10 @@ const actions = {
     app.toast(`${S.p.items.length}장에 모두 적용했어요`, true);
   },
   font: (v) => {
-    app.edit((p) => (p.items[Math.max(0, S.focus)].font = v));
+    app.edit((p) => {
+      if (hasLine(p)) p.font = v;
+      else p.items[Math.max(0, S.focus)].font = v;
+    });
     prepare(S.p);
   },
   "caption-all": () => {
@@ -1279,6 +1291,7 @@ root.addEventListener("input", (e) => {
     const text = t.value.slice(0, 40);
     app.edit(
       (p) => {
+        if (hasLine(p)) return void (p.line = text);
         if (p.caption) {
           // Older pieces kept one caption for all photos; give each its own first.
           for (const i of p.items) i.caption ||= p.caption;

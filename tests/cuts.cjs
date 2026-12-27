@@ -1,0 +1,99 @@
+/* The two four-photo templates: a checked mount and a long strip. */
+const fs = require("node:fs"),
+  { open, photos, assert } = require("./helpers.cjs");
+(async () => {
+  const t = await open({
+      hasTouch: true,
+      viewport: { width: 393, height: 852 },
+    }),
+    { page, tap } = t,
+    canvas = page.locator(".stage canvas"),
+    /** The largest difference between colour channels near a point. */
+    colour = (x, y) =>
+      canvas.evaluate(
+        (c, [x, y]) => {
+          const d = c
+            .getContext("2d")
+            .getImageData(c.width * x, c.height * y, 40, 40).data;
+          let v = 0;
+          for (let i = 0; i < d.length; i += 4)
+            v = Math.max(
+              v,
+              Math.max(d[i], d[i + 1], d[i + 2]) -
+                Math.min(d[i], d[i + 1], d[i + 2]),
+            );
+          return v;
+        },
+        [x, y],
+      );
+  await t.begin();
+  await t.template("booth");
+  await t.add(await photos(page, Array(4).fill("2026:12:24 09:12:00")));
+  let p = await t.saved(
+    (p) => p.motion === "booth" && p.theme === "check",
+    "mount",
+  );
+  assert.equal(p.pattern, "photo");
+  assert.equal(p.stickers.length, 2);
+  assert.equal(p.line, "2026.12.24");
+  await page.waitForTimeout(600);
+  assert.ok((await colour(0.4, 0.4)) < 60, "photos are black and white");
+
+  // Writing on the paper: tap beside the photos.
+  const box = await canvas.boundingBox();
+  await page.touchscreen.tap(
+    box.x + box.width * 0.46,
+    box.y + box.height * 0.72,
+  );
+  await page.waitForSelector('[data-i="caption"]');
+  await page.locator('[data-i="caption"]').fill("우리의 네 컷");
+  await tap("shut");
+  await t.saved((p) => p.line === "우리의 네 컷", "the line on the paper");
+  await page.screenshot({ path: "review/cuts-mount.png" });
+
+  // Back to colour, then to plain black and white, for every photo.
+  await t.style("look");
+  await tap("look:orig");
+  await page.waitForTimeout(400);
+  assert.ok((await colour(0.4, 0.4)) > 60, "original colours");
+  await tap("look:mono");
+  await page.waitForTimeout(400);
+  assert.ok((await colour(0.4, 0.4)) < 8, "plain black and white");
+  await tap("shut");
+  await page.waitForSelector(".sheet.low", { state: "detached" });
+
+  // The long strip, from the layouts, keeps photos and writing.
+  await t.style("layout");
+  await tap("motion:cuts");
+  await tap("tab:theme");
+  await tap("theme:cut");
+  await tap("shut");
+  p = await t.saved((p) => p.motion === "cuts" && p.theme === "cut", "strip");
+  assert.equal(p.items.length, 4);
+  assert.equal(p.line, "우리의 네 컷");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "review/cuts-strip.png" });
+
+  // A colour chosen for the background is seen: the photo behind goes away.
+  await tap("sheet:bg");
+  await page.locator('.sheet [data-a^="background:#"]').first().click();
+  await t.saved((p) => p.pattern !== "photo" && p.background, "colour behind");
+  await tap("pattern:photo");
+  await tap("shut");
+
+  // Saved as one picture.
+  await tap("make:video");
+  await page.waitForSelector(".out-view video", { timeout: 45000 });
+  await tap("kind:image");
+  await page.waitForSelector(".shots img", { timeout: 20000 });
+  const file = page.waitForEvent("download");
+  await tap("download");
+  await (await file).saveAs("review/cuts-saved.png");
+  assert.ok(fs.statSync("review/cuts-saved.png").size > 50000);
+  t.clean();
+  await t.browser.close();
+  console.log("four-photo templates: PASS");
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

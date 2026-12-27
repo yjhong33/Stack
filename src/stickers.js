@@ -153,6 +153,8 @@ export const TEXT_STYLES = {
   bubble: "말풍선",
   mark: "형광펜",
   neon: "네온",
+  note: "메모지",
+  heart: "하트",
 };
 /** Every sticker people can add, by shelf. Ids are what a project stores. */
 export const SHELVES = {
@@ -171,10 +173,72 @@ export const known = (kind) =>
 
 /* ---- lettering ---- */
 let ruler;
+/** Notes and hearts break their line between words to stay in shape. */
+function wrap({ text, style }) {
+  const max = { note: 16, heart: 5 }[style],
+    out = [];
+  for (const line of text.split("\n")) {
+    if (!max) {
+      out.push(line);
+      continue;
+    }
+    let now = "";
+    for (const word of line.split(" ")) {
+      if (now && now.length + word.length >= max) {
+        out.push(now);
+        now = word;
+      } else now += (now ? " " : "") + word;
+    }
+    out.push(now);
+  }
+  return out;
+}
+const scrap = (t, px, style) => {
+  if (style === "note") return { w: t.w + px * 1.5, h: t.h + px * 1.1 };
+  const w = Math.max(px * 3.6, t.w * 1.55, t.h * 1.9);
+  return { w, h: w * 1.02 };
+};
+/** A piece of coloured paper cut by hand and held by a strip of tape. */
+function drawScrap(c, t, px, style) {
+  const { w, h } = scrap(t, px, style),
+    note = style === "note",
+    shape = note
+      ? [-50, -46, 49, -50, 50, 47, -48, 50]
+      : [
+          -48, -22, -44, -39, -30, -49, -14, -46, 1, -28, 16, -46, 32, -48, 46,
+          -36, 49, -17, 40, 6, 21, 29, -3, 50, -26, 26, -41, 4,
+        ],
+    cut = (dx, dy) => {
+      c.beginPath();
+      for (let i = 0; i < shape.length; i += 2)
+        c.lineTo((shape[i] / 100) * w + dx, (shape[i + 1] / 100) * h + dy);
+      c.closePath();
+      c.fill();
+    };
+  for (const k of [0.09, 0.05]) {
+    c.fillStyle = "rgba(20,14,10,.12)";
+    cut(px * k * 0.5, px * k);
+  }
+  c.fillStyle = note ? "#dcec84" : "#e4532f";
+  cut(0, 0);
+  c.save();
+  c.translate(note ? -w * 0.06 : w * 0.41, -h * (note ? 0.52 : 0.4));
+  c.rotate(note ? -0.05 : 1.1);
+  c.fillStyle = note ? "rgba(206,150,205,.9)" : "rgba(233,139,184,.92)";
+  const a = px * (note ? 1.5 : 0.62),
+    b = px * (note ? 0.34 : 0.3);
+  c.beginPath();
+  for (let k = 0; k <= 6; k++)
+    c.lineTo(-a + (k % 2 ? px * 0.05 : 0), -b + (2 * b * k) / 6);
+  for (let k = 6; k >= 0; k--)
+    c.lineTo(a - (k % 2 ? px * 0.05 : 0), -b + (2 * b * k) / 6);
+  c.fill();
+  c.restore();
+}
 function lines(s, px) {
   ruler ||= document.createElement("canvas").getContext("2d");
   ruler.font = fontCSS(s.font, px);
-  const list = s.text.split("\n").slice(0, 4),
+  const list = wrap(s).slice(0, 4),
     widths = list.map((t) => ruler.measureText(t).width);
   return {
     list,
@@ -188,10 +252,12 @@ function lines(s, px) {
 export function stickerBox(s, W, images) {
   const size = s.size * W;
   if (s.kind === "text") {
-    const t = lines(s, size),
-      pad = { bubble: [1.1, 0.9], tape: [1.1, 0.4], mark: [0.4, 0.1] }[
-        s.style
-      ] || [0.2, 0];
+    const t = lines(s, size);
+    if (s.style === "note" || s.style === "heart")
+      return scrap(t, size, s.style);
+    const pad = { bubble: [1.1, 0.9], tape: [1.1, 0.4], mark: [0.4, 0.1] }[
+      s.style
+    ] || [0.2, 0];
     return { w: t.w + size * pad[0], h: t.h + size * pad[1] };
   }
   const image = images?.get(s.assetId);
@@ -204,6 +270,7 @@ function drawText(c, s, px) {
   const t = lines(s, px),
     light = s.color.toLowerCase() === "#ffffff",
     top = -t.h / 2;
+  if (s.style === "note" || s.style === "heart") drawScrap(c, t, px, s.style);
   if (s.style === "bubble") {
     const w = t.w + px * 1.1,
       h = t.h + px * 0.5,
@@ -249,7 +316,8 @@ function drawText(c, s, px) {
   c.textBaseline = "middle";
   c.lineJoin = "round";
   t.list.forEach((line, i) => {
-    const y = top + i * t.lh + t.lh * 0.54;
+    const y =
+      top + i * t.lh + t.lh * 0.54 - (s.style === "heart" ? px * 0.25 : 0);
     if (s.style === "outline") {
       c.lineWidth = px * 0.24;
       c.strokeStyle = light ? "#2b2420" : "#ffffff";

@@ -8,6 +8,8 @@ import {
   CLEAR,
   place,
   isLook2,
+  isCut,
+  RING,
   filterFor,
   fontFor,
   captionFor,
@@ -154,6 +156,62 @@ function perforate(c, w, h) {
   c.fill();
   c.restore();
 }
+/** Rows of coloured squares around the edge, `q` thick. */
+function checks(c, x, y, w, h, q, ink) {
+  const odd = (v) => Math.floor(v / q / 2) * 2 + 1,
+    nx = odd(w),
+    ny = odd(h),
+    qx = w / nx,
+    qy = h / ny;
+  c.fillStyle = "#f3e2cd";
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.rect(x + q, y + q, w - 2 * q, h - 2 * q);
+  c.fill("evenodd");
+  c.fillStyle = ink;
+  for (let i = 0; i < nx; i += 2)
+    for (const v of [y, y + h - q]) c.fillRect(x + i * qx, v, qx, q);
+  for (let i = 2; i < ny - 1; i += 2)
+    for (const v of [x, x + w - q]) c.fillRect(v, y + i * qy, q, qy);
+}
+/** The paper that several photos are printed on, with its line of writing. */
+function drawSheet(c, p, { cx, cy, u, e, tall, film }, angle, W) {
+  const card = p.tint || STYLES[p.theme].card,
+    ink = inkOn(p, null, card),
+    q = e * u,
+    h = tall * u;
+  c.translate(cx, cy);
+  c.rotate(angle);
+  c.translate(-u / 2, -h / 2);
+  c.save();
+  shadow(c, p, u, W);
+  c.fillStyle = card;
+  c.fillRect(-q, -q, u + 2 * q, h + 2 * q);
+  c.restore();
+  if (q) checks(c, -q, -q, u + 2 * q, h + 2 * q, q, STYLES[p.theme].ink);
+  paper(c, u, h, 0.16, u / 420);
+  if (film) {
+    const [w, y, t] = film,
+      m = 0.012;
+    c.fillStyle = "#15110f";
+    c.fillRect(
+      ((1 - w) / 2 - m) * u,
+      (y - m) * u,
+      (w + 2 * m) * u,
+      (t + 2 * m) * u,
+    );
+  }
+  if (!p.line) return;
+  c.fillStyle = ink;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  let f = u * (film ? 0.075 : 0.1);
+  do {
+    c.font = fontCSS(p.font, f);
+    f *= 0.95;
+  } while (c.measureText(p.line).width > u * 0.8 && f > u * 0.03);
+  c.fillText(p.line, u / 2, h - u * (film ? 0.1 : 0.135), u * 0.86);
+}
 function base(c, style, card, w, h) {
   const { family } = style;
   c.fillStyle = card;
@@ -184,6 +242,9 @@ function base(c, style, card, w, h) {
     c.strokeStyle = "rgba(90,70,40,.16)";
     c.lineWidth = w * 0.006;
     c.strokeRect(0, 0, w, h);
+  } else if (family === "check") {
+    paper(c, w, h, 0.16, w / 420);
+    checks(c, 0, 0, w, h, w * RING * 0.9, style.ink);
   } else if (family === "slim" || family === "stamp") {
     specks(c, w, h, "rgba(90,70,40,.06)", 180, Math.max(1, w / 180));
     if (family === "stamp") perforate(c, w, h);
@@ -284,7 +345,8 @@ export function drawCard(c, p, item, source, w, { strip, number = 1 } = {}) {
         : 0;
   if (strip) {
     drawPhoto(c, item, source, w * bx, w * by, w * bs, w * bt, round);
-    drawCaption(c, p, item, ink, w / 2, w * shape.text, w * 0.12, w * 0.8);
+    if (shape.text)
+      drawCaption(c, p, item, ink, w / 2, w * shape.text, w * 0.12, w * 0.8);
     return;
   }
   if (!item.frame || family === "bare") {
@@ -472,7 +534,31 @@ function pattern(c, id, bg, W, H) {
     c.stroke();
   } else specks(c, W, H, soft, 700, Math.max(1, W / 360));
 }
-function drawGround(c, p, W, H) {
+/** One's own photo behind everything, soft and a little darker. */
+function behind(c, source, W, H) {
+  const w = 96,
+    h = Math.round((w * H) / W),
+    small = makeCanvas(w, h),
+    mid = makeCanvas(w * 4, h * 4),
+    k = Math.max(w / source.width, h / source.height),
+    s = small.getContext("2d"),
+    m = mid.getContext("2d");
+  for (const x of [s, m, c]) x.imageSmoothingQuality = "high";
+  s.drawImage(
+    source,
+    (w - source.width * k) / 2,
+    (h - source.height * k) / 2,
+    source.width * k,
+    source.height * k,
+  );
+  m.drawImage(small, 0, 0, mid.width, mid.height);
+  c.drawImage(mid, 0, 0, W, H);
+  c.fillStyle = "rgba(24,20,26,.2)";
+  c.fillRect(0, 0, W, H);
+  free(small);
+  free(mid);
+}
+function drawGround(c, p, W, H, source) {
   const u = W / 1080;
   if (!isLook2(p)) {
     c.fillStyle = p.background || THEMES[p.theme].paper;
@@ -483,6 +569,7 @@ function drawGround(c, p, W, H) {
   const s = STYLES[p.theme],
     dot = Math.max(1, u * 3),
     paperId = p.pattern || s.pattern;
+  if (paperId === "photo" && source) return behind(c, source, W, H);
   if (paperId) return pattern(c, paperId, p.background || s.bg, W, H);
   c.fillStyle = p.background || s.bg;
   c.fillRect(0, 0, W, H);
@@ -672,10 +759,17 @@ export function drawScene(
       c.fillRect(-g.w / 2, -h / 2 + g.w * 0.03, g.w, h);
       c.restore();
     });
+  const cut = isCut(p),
+    first = place(p, W, H, f.count, 0);
+  if (first.sheet && appear(0)) {
+    c.save();
+    c.globalAlpha = Math.min(1, appear(0) * 1.6);
+    drawSheet(c, p, first.sheet, first.angle, W);
+    c.restore();
+  }
   const drawItem = (item, j) => {
     const index = f.offset + j,
       g = place(p, W, H, f.count, j),
-      cut = strip && look2,
       h = g.w * cardShape(p, item, cut).h;
     hits.push({ index, x: g.x, y: g.y, w: g.w, h, angle: g.angle });
     const a = appear(j);
@@ -766,9 +860,9 @@ class Tiles {
     this.used = 0;
   }
 }
-const groundTile = (p, W, H) => {
+const groundTile = (p, W, H, source) => {
   const c = makeCanvas(W, H);
-  drawGround(c.getContext("2d"), p, c.width, c.height);
+  drawGround(c.getContext("2d"), p, c.width, c.height, source);
   return c;
 };
 const EDGE = 0.09; // room for the shadow around a card, by card width
@@ -843,9 +937,12 @@ export function createPreview(getAsset, onReady) {
   const api = {
     images,
     letters,
-    ground: (p, W, H) =>
-      grounds.get(
+    ground(p, W, H) {
+      const id = p.pattern === "photo" && p.items[0]?.assetId,
+        source = id && photos.get(id);
+      return grounds.get(
         [
+          source ? id : "",
           p.look,
           p.theme,
           p.background,
@@ -853,8 +950,9 @@ export function createPreview(getAsset, onReady) {
           Math.round(W),
           Math.round(H),
         ].join("|"),
-        () => groundTile(p, W, H),
-      ),
+        () => groundTile(p, W, H, source),
+      );
+    },
     tile(p, item, w, opts = {}) {
       const src = source(p, item),
         key = [
@@ -947,7 +1045,7 @@ export async function createSession(
   const tiles = new Map(),
     images = new Map(),
     grounds = new Tiles(2e7),
-    cut = p.motion === "strip" && isLook2(p),
+    cut = isCut(p),
     height =
       (width * { "9:16": 16, "4:5": 5, "1:1": 1 }[p.ratio]) /
       { "9:16": 9, "4:5": 4, "1:1": 1 }[p.ratio];
@@ -992,10 +1090,15 @@ export async function createSession(
         if (!asset?.blob) throw Error("스티커 원본을 찾을 수 없어요.");
         images.set(s.assetId, await toCanvas(asset.blob, 1200));
       }
+    let back = null;
+    if (p.pattern === "photo") {
+      const asset = await getAsset(p.items[0].assetId);
+      back = await toCanvas(asset.displayBlob || asset.blob, 640);
+    }
     const assets = {
       images,
       tile: (_, item) => tiles.get(item.id),
-      ground: (q, W, H) => grounds.get("g", () => groundTile(q, W, H)),
+      ground: (q, W, H) => grounds.get("g", () => groundTile(q, W, H, back)),
     };
     return {
       draw(canvas, time = Infinity, { scene = 0 } = {}) {
