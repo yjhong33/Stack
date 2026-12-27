@@ -148,7 +148,8 @@ async function editing() {
   await tap("finish");
   await rest(2500);
   shots.edit = await page.screenshot();
-  await tap("sheet:frame");
+  await tap("style");
+  await tap("tab:frame");
   await rest(900);
   shots.frame = await page.screenshot();
   await tap("shut");
@@ -184,12 +185,12 @@ async function editing() {
   await tap("shut");
   await rest(500);
   await tap("make:video");
-  await page.waitForSelector(".sheet video", { timeout: 60000 });
+  await page.waitForSelector(".sheet video.on", { timeout: 60000 });
   await rest(300);
   await page.evaluate(() => {
     const v = document.querySelector(".sheet video");
     v.pause();
-    v.currentTime = v.duration - 0.05;
+    v.currentTime = v.duration - 0.9;
     return new Promise((r) => (v.onseeked = r));
   });
   await rest(400);

@@ -79,6 +79,11 @@ async function open(options = {}) {
   });
   const tap = (action, index = 0) =>
     page.locator(`[data-a="${action}"]:not(.dim):visible`).nth(index).click();
+  /** One tab of the style sheet. */
+  const style = async (id) => {
+    if (!(await page.locator(".tabbed").count())) await tap("style");
+    await tap("tab:" + id);
+  };
   /** Projects as stored on the device, newest first. */
   const stored = () =>
     page.evaluate(
@@ -189,6 +194,7 @@ async function open(options = {}) {
     assert.deepEqual(outside, [], "no request may leave the app");
   };
   return {
+    style,
     browser,
     context,
     page,

@@ -1,6 +1,5 @@
 import { S, app, MODAL } from "./state.js";
 import {
-  RATIOS,
   BACKGROUNDS,
   assetIds,
   createProject,
@@ -31,7 +30,7 @@ import {
   recordingType,
 } from "./video.js";
 import { backupAll, restoreBackup } from "./backup.js";
-import { shareFiles, isNative } from "./platform.js";
+import { shareFiles, isNative, buzz } from "./platform.js";
 import { ART } from "./stickers.js";
 import { TEMPLATES, fromTemplate } from "./templates.js";
 import * as native from "./nativeAssets.js";
@@ -41,7 +40,7 @@ import * as home from "./home.js";
 import * as guide from "./guide.js";
 import { calm, Speed } from "./motion.js";
 import { patch } from "./patch.js";
-import { screen, esc, today, MAIL } from "./screens.js";
+import { screen, esc, today, MAIL, STYLE_TABS } from "./screens.js";
 
 const $ = (s) => document.querySelector(s),
   root = $("#app"),
@@ -787,13 +786,26 @@ function dropOutput() {
   for (const f of S.out?.files || []) URL.revokeObjectURL(f.url);
   S.out = null;
 }
-/* Playing, not merely loaded: its first picture is on screen by then. */
+/* The finished video takes over from the preview where that one is, so it does
+   not seem to start twice. Playing, not merely loaded: only then is there a
+   picture to show. */
 root.addEventListener(
   "playing",
   (e) => {
-    if (!S.out || S.out.playing || !e.target.closest(".out-view")) return;
-    S.out.playing = true;
-    app.render();
+    const v = e.target,
+      out = S.out;
+    if (!out || out.playing || out.joining || !v.closest(".out-view")) return;
+    const show = () => {
+        if (S.out !== out || out.playing) return;
+        out.playing = true;
+        app.render();
+      },
+      at = stage.loopAt();
+    out.joining = true;
+    if (!Number.isFinite(at) || !Number.isFinite(v.duration)) return show();
+    v.addEventListener("seeked", show, { once: true });
+    setTimeout(show, 900);
+    v.currentTime = (at + 0.1) % v.duration;
   },
   true,
 );
@@ -1071,11 +1083,13 @@ const actions = {
     S.scene = (S.scene + 1) % timeline(S.p).groups.length;
     app.render();
   },
-  ratio: () =>
-    app.edit((p) => {
-      const list = Object.keys(RATIOS);
-      p.ratio = list[(list.indexOf(p.ratio) + 1) % list.length];
-    }),
+  style: () => (STYLE_TABS[S.sheet] ? app.shut() : app.open(S.style)),
+  tab: (v) => {
+    if (S.sheet === v) return;
+    S.style = v;
+    app.open(v);
+  },
+  ratio: (v) => S.p.ratio !== v && app.edit((p) => (p.ratio = v)),
   card: (v) => {
     const open = S.sheet === "photos" ? "" : S.sheet;
     stage.openCard(Number(v), open);

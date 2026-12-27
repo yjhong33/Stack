@@ -14,7 +14,7 @@ import {
   captionFor,
   fontFor,
 } from "./core.js";
-import { icon, inkDrop, pageShape, themeCard } from "./icons.js";
+import { icon, inkDrop, themeCard } from "./icons.js";
 import { FONTS } from "./fonts.js";
 import { ART, SHELVES, TEXT_STYLES, stickerName } from "./stickers.js";
 import { TEMPLATES } from "./templates.js";
@@ -446,7 +446,8 @@ function edit() {
     foc = S.focus >= 0,
     n = sceneCount(),
     sel = selected(),
-    max = p.max || 24;
+    max = p.max || 24,
+    look = isLook2(p) ? STYLES[p.theme] : THEMES[p.theme];
   const tool = (id, name, i = id, action = "sheet:" + id, attrs = "") =>
     btn(
       action,
@@ -461,13 +462,22 @@ function edit() {
       tool("sticker", "스티커") +
       tool("adjust", "조정", "tune") +
       tool("trash", "삭제", "trash", "remove-photo", off(p.items.length < 2))
-    : tool("photos", "사진") +
-      tool("layout", "레이아웃") +
-      tool("frame", "프레임") +
-      tool("look", "필터") +
+    : btn(
+        "style",
+        themeCard(look.bg || look.paper, look.card || look.frame, look.ink) +
+          "<span>스타일</span>",
+        STYLE_TABS[S.sheet] ? "on" : "",
+        'aria-label="스타일. 테마, 레이아웃, 비율, 프레임, 필터"',
+      ) +
+      tool("photos", "사진") +
+      btn(
+        "sheet:bg",
+        inkDrop(groundOf(p)) + "<span>배경</span>",
+        S.sheet === "bg" ? "on" : "",
+      ) +
       tool("sticker", "스티커") +
       tool("words", "텍스트", "words", "words");
-  let row;
+  let row = "";
   if (sel) {
     const inks =
       sel.kind === "text" ? INKS : sel.art === 2 && ART[sel.kind] ? ARTS : null;
@@ -488,17 +498,6 @@ function edit() {
     }${sel.kind === "text" ? ib("sheet:words", "text", "텍스트 편집") : ""}${ib("sheet:adjust", "tune", "크기와 위치 조절")}${ib("sticker-remove", "trash", "삭제")}</div>`;
   } else if (foc)
     row = `<div class="strip" role="group" aria-label="사진 바로 가기">${p.items.map((_, i) => th(i, i === S.focus, `${i + 1}번째 사진`, "card:" + i)).join("")}</div>`;
-  else {
-    const c = isLook2(p) ? STYLES[p.theme] : THEMES[p.theme],
-      item = (a, svg, name, label, on) =>
-        btn(
-          a,
-          svg + `<span>${name}</span>`,
-          on ? "on" : "",
-          `aria-label="${label}"`,
-        );
-    row = `<div class="cluster glass" role="group" aria-label="전체 분위기">${item("play", icon(S.playing ? "pause" : "play"), S.playing ? "멈춤" : "재생", S.playing ? "멈추기" : "재생하기")}${item("sheet:bg", inkDrop(groundOf(p)), "배경", "배경", S.sheet === "bg")}${item("ratio", pageShape(...RATIOS[p.ratio]), "비율", `비율 바꾸기, 지금 ${p.ratio}`)}${item("sheet:theme", themeCard(c.bg || c.paper, c.card || c.frame, c.ink), "테마", "테마", S.sheet === "theme")}</div>`;
-  }
   const over = S.lifting
     ? `<div class="bin glass ${S.binning ? "on" : ""}" data-key="bin">${icon("trash", 22)}<span>${S.binning ? "놓으면 삭제돼요" : "여기로 끌어 삭제"}</span></div>`
     : foc || S.sheet || S.playing || sel
@@ -524,13 +523,13 @@ function edit() {
   const label = foc
     ? `${S.focus + 1}번째 사진 편집. 화살표로 옮기고 더하기, 빼기로 확대해요`
     : `완성본 미리보기, 사진 ${p.items.length}장. 엔터를 누르면 사진이 크게 열려요`;
-  return `<section class="page edit ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${ib("back", foc ? "close" : "back", foc ? "사진 닫기" : "홈으로")}<div class="pair glass">${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}</div><i></i>${
+  return `<section class="page edit ${foc ? "one" : ""} ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${ib("back", foc ? "close" : "back", foc ? "사진 닫기" : "홈으로")}<div class="pair glass">${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}</div><i></i>${
     S.saveFailed
       ? btn("retry-save", "저장 안 됨 · 다시", "txt red")
       : foc
         ? `<span class="sub">${S.focus + 1} / ${p.items.length}</span>`
         : ""
-  }${foc ? btn("whole", "완료", "done glass") : btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${row}<div class="tools glass" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div></div></section>`;
+  }${foc ? btn("whole", "완료", "done glass") : btn("play", icon(S.playing ? "pause" : "play", 18) + `<span>${S.playing ? "멈춤" : "미리보기"}</span>`, "watch glass") + btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${foc || !sel ? "" : `<div class="picked">${row}</div>`}${foc ? row : ""}${sel && !foc ? "" : `<div class="tools glass" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div>`}</div></section>`;
 }
 function library() {
   const items = S.projects
@@ -575,6 +574,20 @@ const privacy = () =>
   `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 완성한 사진이나 영상을 사진 앱에 저장할 때는 사진 추가 권한이 필요해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>문의</h2><p>${OWNER} · <a href="mailto:${MAIL}">${MAIL}</a></p><h2>예시 사진과 글꼴</h2><p>예시 사진은 앱에 함께 들어 있는 이미지예요. 글꼴은 대부분 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One, Monoton을 써요. Yellowtail은 Apache License 2.0이에요.</p></div></section>`;
 
 /* ---- sheets ---- */
+/** What changes the whole piece, side by side in one sheet. */
+export const STYLE_TABS = {
+  theme: "테마",
+  layout: "레이아웃",
+  ratio: "비율",
+  frame: "프레임",
+  look: "필터",
+};
+const styleBar = () =>
+  `<div class="grip" data-g="sheet"><i class="grab"></i><div class="sheet-head"><h2 tabindex="-1" class="sr">스타일</h2><div class="tabbed" role="group" aria-label="스타일 종류">${Object.entries(
+    STYLE_TABS,
+  )
+    .map(([id, name]) => btn("tab:" + id, name, "", pressed(S.sheet === id)))
+    .join("")}</div>${ib("shut", "close", "닫기")}</div></div>`;
 const bar = (title, right = "", tag = "") =>
   `<div class="grip" data-g="sheet"><i class="grab"></i><div class="sheet-head"><h2 tabindex="-1">${title}</h2>${tag ? `<span class="tag">${tag}</span>` : ""}<i></i>${right}${ib("shut", "close", "닫기")}</div></div>`;
 const thumbs = (list) =>
@@ -654,21 +667,42 @@ function low() {
               on: p.motion === m,
             })),
         ) +
-          (look2 && p.motion !== "strip"
-            ? seg(
-                [
-                  ["tilt:0", "반듯하게", lean < 0.5],
-                  ["tilt:1", "자연스럽게", lean >= 0.5 && lean < 1.6],
-                  ["tilt:2", "자유롭게", lean >= 1.6],
-                ],
-                "기울기",
-              )
-            : ""),
-        N > 1 && !["grid", "strip"].includes(p.motion)
-          ? btn("shuffle", icon("shuffle", 20) + "섞기", "txt acc with")
-          : "",
+          `<div class="both">${
+            look2 && p.motion !== "strip"
+              ? seg(
+                  [
+                    ["tilt:0", "반듯하게", lean < 0.5],
+                    ["tilt:1", "자연스럽게", lean >= 0.5 && lean < 1.6],
+                    ["tilt:2", "자유롭게", lean >= 1.6],
+                  ],
+                  "기울기",
+                )
+              : ""
+          }${
+            N > 1 && !["grid", "strip"].includes(p.motion)
+              ? ib("shuffle", "shuffle", "사진 배치 섞기", "", "glass")
+              : ""
+          }</div>`,
       ];
     }
+    case "ratio":
+      return [
+        "비율",
+        thumbs(
+          Object.entries({
+            "9:16": ["스토리", 54],
+            "4:5": ["피드", 77],
+            "1:1": ["정사각", 96],
+          }).map(([id, [name, w]]) => ({
+            a: "ratio:" + id,
+            t: "ratio|" + id,
+            w,
+            h: 96,
+            name: `${name} ${id}`,
+            on: p.ratio === id,
+          })),
+        ).replace('class="thumbs"', 'class="thumbs ratios"'),
+      ];
     case "theme":
       return [
         "테마",
@@ -676,8 +710,8 @@ function low() {
           themesFor(p).map((t) => ({
             a: "theme:" + t,
             t: "theme|" + t,
-            w: 62,
-            h: 96,
+            w: look2 ? 62 : 46,
+            h: look2 ? 96 : 72,
             name: look2 ? STYLES[t].name : THEMES[t].name,
             on: p.theme === t,
           })),
@@ -945,7 +979,7 @@ export function screen() {
   else if (S.sheet && S.route === "edit") {
     const q = low();
     if (q)
-      html += `<div class="sheet low t-${S.sheet} ${small} ${S.size.land ? "land" : ""}" data-key="low" role="dialog" aria-label="${q[0]}">${bar(q[0], q[2], q[3])}<div class="body" data-key="b-${S.sheet}">${q[1]}</div></div>`;
+      html += `<div class="sheet low t-${S.sheet} ${small} ${S.size.land ? "land" : ""}" data-key="low" role="dialog" aria-label="${q[0]}">${S.focus < 0 && STYLE_TABS[S.sheet] ? styleBar() : bar(q[0], q[2], q[3])}<div class="body" data-key="b-${S.sheet}">${q[1]}${S.focus < 0 && STYLE_TABS[S.sheet] && q[2] ? `<div class="extra">${q[2]}</div>` : ""}</div></div>`;
   }
   if (S.peek)
     html += `<div class="peek" data-key="peek" role="dialog" aria-modal="true" aria-label="사진 크게 보기" data-a="unpeek"><img src="${S.peek.src}" alt="크게 본 사진"><div>${S.peek.id ? btn("peek-pick", S.pick?.picked.includes(S.peek.id) ? "빼기" : "담기", "pri") : ""}${btn("unpeek", "닫기", "line")}</div></div>`;

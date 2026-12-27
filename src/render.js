@@ -598,14 +598,19 @@ export function drawScene(
     hits = [];
   c.drawImage(assets.ground(p, W, H), 0, 0);
   if (!f.count) return hits;
-  // The scene before fades out first; the last one does so at the very start.
-  // So nothing vanishes in one frame, and a repeating video has no seam.
-  const clear = Number.isFinite(f.localTime)
-    ? (f.localTime * p.speed) / CLEAR
-    : 1;
-  if (clear < 1) {
-    const at = groups.findIndex((g) => g.offset === f.offset),
-      m = c.getTransform(),
+  // The scene before fades out first, and the last one at the very end. So
+  // nothing vanishes in one frame, and a repeating video has no seam.
+  const at = groups.findIndex((g) => g.offset === f.offset),
+    moving = Number.isFinite(f.localTime),
+    left = moving ? (f.duration - f.localTime) * p.speed : Infinity,
+    ending = at === groups.length - 1 && left < CLEAR,
+    fade = ending
+      ? 1 - left / CLEAR
+      : moving && at
+        ? (f.localTime * p.speed) / CLEAR
+        : 1;
+  if (fade < 1) {
+    const m = c.getTransform(),
       k = Math.hypot(m.a, m.b) || 1,
       w = Math.round(W * k),
       h = Math.round(H * k);
@@ -614,11 +619,9 @@ export function drawScene(
     if (fading.height !== h) fading.height = h;
     const x = fading.getContext("2d");
     x.setTransform(w / W, 0, 0, h / H, 0, 0);
-    drawScene(x, p, W, H, assets, {
-      scene: (at || groups.length) - 1,
-    });
+    drawScene(x, p, W, H, assets, { scene: ending ? at : at - 1 });
     c.save();
-    c.globalAlpha = 1 - clear * clear * (3 - 2 * clear);
+    c.globalAlpha = 1 - fade * fade * (3 - 2 * fade);
     c.drawImage(fading, 0, 0, W, H);
     c.restore();
   }
@@ -626,10 +629,16 @@ export function drawScene(
     strip = p.motion === "strip",
     look2 = isLook2(p);
   const appear = (j) =>
-    Number.isFinite(f.localTime)
-      ? clamp((f.localTime * p.speed - CLEAR - j * 0.68) / 0.52, 0, 1)
-      : 1;
-  if (strip && !look2) {
+    ending
+      ? 0
+      : moving
+        ? clamp(
+            (f.localTime * p.speed - (at ? CLEAR : 0) - j * 0.68) / 0.52,
+            0,
+            1,
+          )
+        : 1;
+  if (strip && !look2 && !ending) {
     const sw = Math.min(W * 0.39, H * 0.16),
       sh = sw * 1.29 * f.count;
     c.save();

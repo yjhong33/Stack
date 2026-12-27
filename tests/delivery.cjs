@@ -5,7 +5,7 @@ const { open, assert } = require("./helpers.cjs");
   const t = await open();
   await t.begin();
   await t.sample();
-  await t.tap("sheet:theme");
+  await t.style("theme");
   await t.tap("theme:cafe");
   await t.tap("shut");
   await t.saved((p) => p.theme === "cafe", "saved");

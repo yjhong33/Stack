@@ -1,7 +1,7 @@
 /* The iPhone photo path, with a stand-in for the native bridge.
    This checks the app's own screens only. It says nothing about the Swift
    plugin, real photo permissions, iCloud or HEIC. */
-const { open, photos, assert } = require("./helpers.cjs");
+const { open, photos, assert, BASE } = require("./helpers.cjs");
 (async () => {
   const t = await open({ hasTouch: true, reducedMotion: "reduce" }),
     { page, tap } = t,
@@ -79,6 +79,7 @@ const { open, photos, assert } = require("./helpers.cjs");
         openSettings: () => ({}),
         managePhotos: () => ({}),
       };
+    window.felt = [];
     window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
     window.Capacitor = {
       PluginHeaders: [
@@ -89,13 +90,27 @@ const { open, photos, assert } = require("./helpers.cjs");
             rtype: "promise",
           })),
         },
+        {
+          name: "Haptics",
+          methods: ["impact", "selectionStart", "selectionChanged"].map(
+            (name) => ({ name, rtype: "promise" }),
+          ),
+        },
       ],
-      nativePromise: async (_, method, options) => {
+      nativePromise: async (plugin, method, options) => {
+        if (plugin === "Haptics") return void window.felt.push(method);
         calls.push(method);
         return native[method](options || {});
       },
     };
   }, shots);
+  // The story taps as each of its five photos lands.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(BASE);
+  const taps = (kind) =>
+    page.evaluate((k) => window.felt.filter((v) => v === k).length, kind);
+  await t.until(async () => (await taps("impact")) === 5, "a tap per photo");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await t.begin();
   const calls = () => page.evaluate(() => window.calls);
   assert.ok(
@@ -136,6 +151,24 @@ const { open, photos, assert } = require("./helpers.cjs");
     async () => /24일/.test(await page.locator(".day h2").innerText()),
     "all photos again",
   );
+  // Swiping to another day ticks once for each day passed.
+  const swipe = async (dx) => {
+      const b = await page.locator(".flip").boundingBox(),
+        x = b.x + b.width / 2,
+        y = b.y + b.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(700);
+    },
+    ticks = await taps("selectionChanged"),
+    day = await page.locator(".day h2").innerText();
+  await swipe(90);
+  assert.notEqual(await page.locator(".day h2").innerText(), day);
+  assert.equal(await taps("selectionChanged"), ticks + 1, "a tick per day");
+  await swipe(-90);
+  assert.equal(await page.locator(".day h2").innerText(), day);
   await tap("view:grid");
   assert.match(await page.locator(".day h2").last().innerText(), /24일/);
   await page.waitForFunction(() =>

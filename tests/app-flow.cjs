@@ -57,7 +57,7 @@ const probe = (file) =>
 
   // Theme, layout and ratio change the picture at once, and undo restores it.
   const first = await t.picture();
-  await tap("sheet:theme");
+  await t.style("theme");
   await tap("theme:noir");
   await tap("shut");
   const film = await t.picture();
@@ -66,10 +66,11 @@ const probe = (file) =>
   assert.equal(await t.picture(), first, "undo restores the exact picture");
   await tap("redo");
   assert.equal(await t.picture(), film);
-  await tap("sheet:layout");
+  await t.style("layout");
   await tap("motion:grid");
+  await tap("tab:ratio");
+  await tap("ratio:4:5");
   await tap("shut");
-  await tap("ratio");
   p = await t.saved(
     (p) => p.motion === "grid" && p.ratio !== "9:16" && p.theme === "noir",
     "edited",
@@ -153,6 +154,10 @@ const probe = (file) =>
   for (let i = 1; i < shots; i++) jump = Math.max(jump, gap(i, i - 1));
   assert.ok(jump < 20, "largest step between pictures: " + jump);
   assert.ok(gap(0, shots - 1) < 4, "the video repeats without a seam");
+  // It opens on the empty page, not on the finished piece.
+  const done = shots - 1 - Math.round(30 * 0.6);
+  assert.ok(gap(0, done) > 8, "no finished picture first: " + gap(0, done));
+  assert.ok(gap(3, done) > 8);
   // The preview hands over to the video only when it plays.
   await page.waitForSelector(".out-view video.on");
   assert.equal(await page.locator(".out-view canvas").count(), 1);

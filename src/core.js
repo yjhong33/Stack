@@ -427,7 +427,8 @@ export function perScene(p) {
   return Math.max(1, p.items.length);
 }
 export const sceneOf = (p, index) => Math.floor(index / perScene(p));
-/** Seconds each scene takes to clear the one before it, at normal speed. */
+/** Seconds a scene takes to fade away at normal speed: before the next one, and
+    at the very end, so a repeating video goes back to its empty page softly. */
 export const CLEAR = 0.4;
 export function timeline(p) {
   const per = perScene(p);
@@ -436,10 +437,10 @@ export function timeline(p) {
   for (let i = 0; i < p.items.length; i += per) {
     const count = Math.min(per, p.items.length - i),
       duration =
-        (CLEAR +
+        ((i ? CLEAR : 0) +
           (count - 1) * 0.68 +
           0.52 +
-          (i + per >= p.items.length ? 1.5 : 0.7)) /
+          (i + per >= p.items.length ? 1.5 + CLEAR : 0.7)) /
         p.speed;
     groups.push({ start, duration, offset: i, count });
     start += duration;
@@ -450,6 +451,8 @@ export function timeline(p) {
     frames: Math.ceil(Math.max(1, start) * 30),
   };
 }
+/** When the finished picture has been seen, before it fades for a repeat. */
+export const playEnd = (p) => timeline(p).duration - CLEAR / p.speed;
 export function frameAt(p, t = Infinity) {
   const seq = timeline(p);
   let g = seq.groups.at(-1);

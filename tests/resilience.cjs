@@ -127,7 +127,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.locator('.works [data-a="open:older"]').click();
   await t.ready();
   const old = await t.picture();
-  await tap("sheet:theme");
+  await t.style("theme");
   await tap("new-look");
   assert.notEqual(await t.picture(), old);
   await tap("shut");
@@ -174,13 +174,16 @@ const { open, photos, assert } = require("./helpers.cjs");
     "",
     "photos",
     "layout",
+    "ratio",
     "theme",
     "frame",
     "look",
     "sticker",
     "bg",
   ]) {
-    if (sheet) await tap("sheet:" + sheet);
+    if (["layout", "ratio", "theme", "frame", "look"].includes(sheet))
+      await t.style(sheet);
+    else if (sheet) await tap("sheet:" + sheet);
     await page.waitForTimeout(380);
     const bad = await page.evaluate(() =>
       document.documentElement.scrollWidth > innerWidth
@@ -206,6 +209,7 @@ const { open, photos, assert } = require("./helpers.cjs");
     await page.screenshot({ path: `review/large-text-${sheet || "edit"}.png` });
     if (bad.length) crowded.push([sheet || "editor", bad]);
     if (sheet) await tap("shut");
+    await page.waitForSelector(".sheet.low", { state: "detached" });
   }
   assert.deepEqual(crowded, [], "large text");
   assert.deepEqual(t.problems, []);

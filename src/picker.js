@@ -9,7 +9,7 @@ import {
   timeline,
 } from "./core.js";
 import { drawScene } from "./render.js";
-import { isNative } from "./platform.js";
+import { isNative, buzz } from "./platform.js";
 import { isSample } from "./media.js";
 import { Deck, Speed, Spring, calm, fly, growFrom } from "./motion.js";
 import * as native from "./nativeAssets.js";
@@ -215,6 +215,7 @@ export const deck = new Deck({
     if (!k) return;
     if (k.open) k.at = n;
     else k.day = n;
+    buzz();
     app.render();
   },
   past: (n) => {
@@ -437,6 +438,7 @@ export function toggle(id, force, from) {
   if (has) {
     k.picked = k.picked.filter((v) => v !== id);
     landing.delete(id);
+    buzz("light");
     app.render();
     app.refresh();
     return true;
@@ -450,7 +452,7 @@ export function toggle(id, force, from) {
   if (flying) landing.add(id);
   app.render();
   app.refresh();
-  if (!flying) return true;
+  if (!flying) return (buzz("light"), true);
   const cv = document.querySelector('canvas[data-t="draft"]'),
     r = cv?.getBoundingClientRect(),
     to =
@@ -458,6 +460,7 @@ export function toggle(id, force, from) {
       spots(r.width, r.height).list.find((q) => q.item.id === "ghost-" + id),
     land = () => {
       if (!landing.delete(id)) return;
+      buzz("light");
       popped = itemOf(id).id;
       pop.set(1.25).to(1);
       app.refresh();
@@ -530,6 +533,7 @@ export function stepDay(n) {
   if (k.view === "flip" && !k.open) return deck.to(to);
   k.way = n;
   k.day = to;
+  buzz();
   if (k.open) return unfold();
   deck.jump(to);
   app.render();

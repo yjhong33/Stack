@@ -64,6 +64,12 @@ const TIMES = [
   ["오후 5:20", 17.3],
   ["오후 7:30", 19.5],
 ];
+/** When a photo lands or a layout changes, to be felt as well as seen. */
+export const BEATS = [
+  ...[0, 1, 2, 3, 4].map((i) => SCENES[0] + (0.55 + i * 0.17 + 0.26) / RATE),
+  ...LAYOUTS.slice(1).map(([, s]) => SCENES[1] + s / RATE),
+  ...[0, 1, 2, 3, 4, 5].map((i) => SCENES[2] + (1.95 + i * 0.46 + 0.42) / RATE),
+];
 let set = null;
 /** Pieces the story shows, made once from the example photos. */
 function cast(demo) {

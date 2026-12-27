@@ -18,6 +18,7 @@ export const S = {
   binning: false, // and hovers over the bin
   tones: false, // quick colours after tapping the background
   tour: null, // { id, step }
+  style: "theme", // the tab last used under 스타일
   lesson: 0, // page of the guide
   lessonDone: false, // its scene has played
   projects: [],

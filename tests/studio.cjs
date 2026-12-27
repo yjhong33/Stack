@@ -147,7 +147,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("undo");
   await t.saved((p) => p.items.length === 5, "undo returns the photo");
   // Card colour, for the whole piece.
-  await tap("sheet:frame");
+  await t.style("frame");
   await page.locator('.sheet [data-a^="tint:"]').nth(3).click();
   await t.saved((p) => p.tint, "card colour");
   // The bar on top of a sheet pulls it down.
@@ -317,7 +317,7 @@ const { open, photos, assert } = require("./helpers.cjs");
     "back closes the sheet first",
   );
   await page.waitForSelector(".edit");
-  await tap("sheet:theme");
+  await tap("style");
   assert.equal(
     await page.evaluate(() => document.activeElement.tagName),
     "H2",
@@ -327,7 +327,7 @@ const { open, photos, assert } = require("./helpers.cjs");
   assert.equal(await page.locator("#app .sheet").count(), 0);
   assert.equal(
     await page.evaluate(() => document.activeElement.dataset.a),
-    "sheet:theme",
+    "style",
     "focus returns",
   );
   t.clean();

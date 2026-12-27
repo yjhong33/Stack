@@ -8,6 +8,7 @@ import {
   cropRect,
   isLook2,
   timeline,
+  playEnd,
   sceneOf,
 } from "./core.js";
 import { drawScene } from "./render.js";
@@ -15,7 +16,8 @@ import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
 import { TEMPLATES, example } from "./templates.js";
 import { isSample } from "./media.js";
 import { Spring, Speed, calm } from "./motion.js";
-import { SCENES, END, sceneAt, drawStory } from "./story.js";
+import { SCENES, END, BEATS, sceneAt, drawStory } from "./story.js";
+import { buzz } from "./platform.js";
 import * as pick from "./picker.js";
 
 /* The live canvas: what you see is drawn by the same code as saved files, and
@@ -428,7 +430,7 @@ export function present(id) {
   showTime = Infinity;
   if (calm() || !demo(id)) return refresh();
   const t0 = performance.now(),
-    end = timeline(demo(id)).groups[0].duration,
+    end = Math.min(timeline(demo(id)).groups[0].duration, playEnd(demo(id))),
     run = (n) => {
       if (S.route !== "home" || showId !== id || document.hidden) {
         showTime = Infinity;
@@ -455,6 +457,13 @@ const reel = (c, W, H, k) => {
     foot: (parseFloat(paddingBottom) + room) * k,
   });
 };
+/** A light tap as each photo lands in the story. */
+let beatAt = 0;
+function felt(t) {
+  if (t > beatAt && t - beatAt < 0.2 && BEATS.some((b) => b > beatAt && b <= t))
+    buzz("light");
+  beatAt = t;
+}
 /* The guide plays one scene per page and rests on its last picture. The next
    scene starts from that same picture, so nothing jumps. */
 let lessonTime = 0,
@@ -476,6 +485,7 @@ export function showLesson() {
         S.lessonDone = true;
         return app.render();
       }
+      felt(lessonTime);
       schedule();
       lessonRaf = requestAnimationFrame(step);
     };
@@ -506,6 +516,8 @@ function mini(c, kind, a, W, H) {
   } else if (kind === "look") preview.photo(c, p, { ...item, filter: a }, W);
   else if (kind === "layout")
     drawScene(c, sampleOf(p, { motion: a }), W, H, preview);
+  else if (kind === "ratio")
+    drawScene(c, sampleOf(p, { ratio: a }), W, H, preview);
   else if (kind === "theme")
     drawScene(c, sampleOf(p, { theme: a }), W, H, preview);
   else if (kind === "paper")
@@ -611,6 +623,7 @@ export function showIntro() {
       S.introDone = true;
       return app.render();
     }
+    felt(introTime);
     if (sceneAt(introTime) !== scene) {
       scene = S.introScene = sceneAt(introTime);
       app.render();
@@ -650,7 +663,7 @@ export function play() {
       if (!S.playing || S.route !== "edit") return;
       const t = timeline(S.p);
       time = Math.max(0, (n - t0) / 1000);
-      if (time >= t.duration) {
+      if (time >= playEnd(S.p)) {
         stop();
         app.render();
         return;
@@ -679,8 +692,8 @@ export function loop() {
     step = (n) => {
       if (!document.querySelector('canvas[data-t="loop"]')) return;
       if (S.out?.playing) {
-        // Rests on the finished picture under the video, which starts on it too.
-        loopTime = Infinity;
+        // The video covers it from here on.
+        loopTime = 0;
         return schedule();
       }
       loopTime = Math.max(0, ((n - t0) / 1000) % timeline(S.p).duration);
@@ -690,6 +703,8 @@ export function loop() {
   if (!calm()) playRaf = requestAnimationFrame(step);
   else schedule();
 }
+/** Where the preview is, so the finished video can carry on from there. */
+export const loopAt = () => loopTime;
 let sharpen = 0;
 /** Reads the larger photo only once the card has arrived. */
 const later = (id) => {
@@ -708,6 +723,7 @@ export function openCard(i, sheet = "") {
     under = null;
     zoom.to(1);
   } else if (was !== i) {
+    buzz();
     const near = Math.abs(was - i) === 1;
     zi = i;
     underKey = "";
@@ -754,6 +770,7 @@ export function step(k, velocity) {
       { quiet: true },
     );
   else S.scene += k;
+  buzz();
   settle();
   page.set(x).to(0, velocity);
   app.render();
@@ -917,6 +934,7 @@ export function down(e, el) {
       g.zone = "lift";
       lift = { index: h.card, dx: 0, dy: 0, over: -1 };
       S.lifting = true;
+      buzz("medium");
       S.sel = null;
       S.sheet = "";
       raise.to(1);
@@ -954,12 +972,11 @@ export function moveTo(e, el) {
     const R = rect(p.W, p.H),
       f = cardAt(p.x - R.x, p.y - R.y, lift.index),
       bin = p.y > p.H - BIN;
-    Object.assign(lift, {
-      dx: mx / R.w,
-      dy: my / R.h,
-      over: f && !bin ? f.c.index : -1,
-    });
+    const over = f && !bin ? f.c.index : -1;
+    if (over !== lift.over && over >= 0) buzz();
+    Object.assign(lift, { dx: mx / R.w, dy: my / R.h, over });
     if (bin !== !!S.binning) {
+      if (bin) buzz();
       S.binning = bin;
       app.render();
     }

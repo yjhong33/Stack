@@ -1300,6 +1300,9 @@ img:not([src]) {
 
 /* ---- editor ---- */
 .edit {
+  --foot: 82px;
+}
+.edit.one {
   --foot: 156px;
 }
 .sheeted {
@@ -2374,6 +2377,107 @@ input[type="text"]::placeholder {
   width: auto;
   min-width: 112px;
   min-height: 48px;
+}
+
+/* ---- one row of tools, styles in tabs ---- */
+.picked {
+  height: 72px;
+  margin-top: 6px;
+  display: grid;
+  align-items: center;
+}
+.watch {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 14px 0 11px;
+  margin-right: 8px;
+  border-radius: 22px;
+  font-size: min(0.875rem, 16px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tabbed {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin-left: -10px;
+}
+.tabbed button {
+  position: relative;
+  min-width: 44px;
+  height: 46px;
+  padding: 0 10px;
+  font-size: min(0.9375rem, 16px);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.tabbed [aria-pressed="true"] {
+  color: var(--fg);
+  font-weight: 700;
+}
+.tabbed [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--fg);
+}
+@media (max-width: 370px) {
+  .tabbed button {
+    padding: 0 6px;
+    font-size: 14px;
+    letter-spacing: -0.03em;
+    min-width: 40px;
+  }
+  .tabbed [aria-pressed="true"]::after {
+    left: 6px;
+    right: 6px;
+  }
+  .watch span {
+    display: none;
+  }
+  .watch {
+    padding: 0 12px;
+  }
+}
+.both {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.both .seg {
+  flex: 1;
+  min-width: 0;
+}
+.both .ico {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+}
+.sheet .extra {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -2px;
+}
+/* The same height for every tab, so the piece does not jump between them. */
+.edit.sheeted.t-theme:not(.one),
+.edit.sheeted.t-layout:not(.one),
+.edit.sheeted.t-ratio:not(.one),
+.edit.sheeted.t-frame:not(.one),
+.edit.sheeted.t-look:not(.one),
+.low.t-theme:has(.tabbed),
+.low.t-layout:has(.tabbed),
+.low.t-ratio:has(.tabbed),
+.low.t-frame:has(.tabbed),
+.low.t-look:has(.tabbed) {
+  --foot: 224px;
 }
 
 /* ---- the guide ---- */
