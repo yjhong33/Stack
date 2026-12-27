@@ -442,10 +442,48 @@ export function present(id) {
   showRaf = requestAnimationFrame(run);
 }
 /** Opening story, played like the ones people know from social apps. */
-const reel = (c, W, H, k) =>
+const reel = (c, W, H, k) => {
+  const { paddingTop, paddingBottom } = getComputedStyle(
+      document.querySelector("#app"),
+    ),
+    // Room for the button opens only as the last scene comes in.
+    end = S.introDone ? 1 : clamp((introTime - SCENES[4]) / 0.5, 0, 1),
+    room = 24 + 60 * end * end * (3 - 2 * end);
   drawStory(c, W, H, S.introDone ? END : introTime, preview, demo, {
-    foot: 92 * k, // room for the button that comes at the end
+    // Below the status bar and progress marks, above the button at the end.
+    head: (parseFloat(paddingTop) + 26) * k,
+    foot: (parseFloat(paddingBottom) + room) * k,
   });
+};
+/* The guide plays one scene per page and rests on its last picture. The next
+   scene starts from that same picture, so nothing jumps. */
+let lessonTime = 0,
+  lessonRaf = 0;
+const lesson = (c, W, H) =>
+  drawStory(c, W, H, lessonTime, preview, demo, {
+    foot: H * -0.12, // where the text would be
+    quiet: true,
+  });
+export function showLesson() {
+  cancelAnimationFrame(lessonRaf);
+  const from = SCENES[S.lesson + 1],
+    to = (SCENES[S.lesson + 2] ?? END) - 0.02,
+    t0 = performance.now(),
+    step = (n) => {
+      if (S.route !== "help") return;
+      lessonTime = clamp(from + Math.max(0, n - t0) / 1000, from, to);
+      if (lessonTime >= to) {
+        S.lessonDone = true;
+        return app.render();
+      }
+      schedule();
+      lessonRaf = requestAnimationFrame(step);
+    };
+  S.lessonDone = calm();
+  lessonTime = S.lessonDone ? to : from;
+  app.render();
+  if (!S.lessonDone) lessonRaf = requestAnimationFrame(step);
+}
 /** A few photos are enough to tell looks apart in a small picture. */
 const sampleOf = (p, change) => {
   const start = timeline(p).groups[S.scene]?.offset || 0;
@@ -511,14 +549,15 @@ function draw() {
     waiting = false;
   for (const cv of document.querySelectorAll("canvas[data-t]")) {
     const [kind, arg] = cv.dataset.t.split("|"),
-      live = ["stage", "reel", "loop", "draft"].includes(kind),
+      live = ["stage", "reel", "lesson", "loop", "draft"].includes(kind),
       showing = kind === "tpl" && arg === showId;
     // Small pictures wait while something moves; new ones come a few a frame.
     if (!live && busy && (cv.sig || quota-- <= 0)) {
       waiting = true;
       continue;
     }
-    if (!S.p && !["tpl", "art", "reel", "draft"].includes(kind)) continue;
+    if (!S.p && !["tpl", "art", "reel", "lesson", "draft"].includes(kind))
+      continue;
     const W = Math.round(cv.clientWidth * k),
       H = Math.round(cv.clientHeight * k);
     if (!W || !H) continue;
@@ -538,6 +577,7 @@ function draw() {
     c.save();
     if (kind === "stage") stage(c, cv.clientWidth, cv.clientHeight, k);
     else if (kind === "reel") reel(c, W, H, k);
+    else if (kind === "lesson") lesson(c, W, H);
     else if (kind === "loop")
       drawScene(c, S.p, W, H, preview, { time: loopTime });
     else if (kind === "draft") pick.drawDraft(c, W, H, k, preview);

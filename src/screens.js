@@ -106,8 +106,8 @@ const tabs = (on) =>
       ),
     )
     .join("")}</nav>`;
-const top = (title) =>
-  `<header class="head top"><h1 tabindex="-1">${title}</h1></header>`;
+const top = (title, right = "") =>
+  `<header class="head top"><h1 tabindex="-1">${title}</h1>${right}</header>`;
 /** "12월 27일 일요일" for today, in the phone's own time. */
 export const today = (d = new Date()) =>
   `${d.getMonth() + 1}월 ${d.getDate()}일 ${"일월화수목금토"[d.getDay()]}요일`;
@@ -134,7 +134,7 @@ function home() {
       );
     },
     last = S.projects.slice(0, 8);
-  return `<section class="page home">${top('<span class="word">Stack</span>')}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
+  return `<section class="page home">${top('<span class="word">Stack</span>', ib("help", "help", "사용법 보기"))}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
     last.length
       ? `<h2>최근 작업</h2><div class="recent">${last
           .map((p) =>
@@ -560,7 +560,13 @@ function settings() {
       denied: "꺼짐",
       prompt: "아직 묻지 않음",
     }[S.access] || "";
-  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("tour-replay", "sample", "사용법 다시 보기")}${row("replay", "film", "소개 영상 다시 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
+  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("help", "help", "사용법 보기")}${row("replay", "film", "소개 영상 다시 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
+}
+/** The guide: what to do, played above and told below. */
+function help() {
+  const [title, lines] = guide.LESSONS[S.lesson],
+    last = S.lesson === guide.LESSONS.length - 1;
+  return `<section class="page help">${head(ib("help-close", "close", "닫기"), "사용법")}<div class="lesson"><canvas data-t="lesson" class="fill" role="img" aria-label="${title}"></canvas></div><div class="lesson-text" data-key="lesson${S.lesson}"><p class="step" aria-label="${guide.LESSONS.length}단계 중 ${S.lesson + 1}단계">${guide.LESSONS.map((_, i) => `<i class="${i === S.lesson ? "on" : ""}"></i>`).join("")}</p>${S.lessonDone ? btn("lesson-again", icon("play", 16) + "다시 재생", "txt again") : ""}<h2 tabindex="-1">${title}</h2><ul>${lines.map((t) => `<li>${t}</li>`).join("")}</ul></div><div class="lesson-nav">${S.lesson ? btn("lesson:-1", "이전", "line") : ""}${last ? btn("help-start", "시작하기", "pri") : btn("lesson:1", "다음", "pri")}</div></section>`;
 }
 /** Who runs the app; the same as on the support page. */
 export const MAIL = "yongju5138@gmail.com";
@@ -927,7 +933,7 @@ function modal() {
     return `${bar(esc(S.projects.find((p) => p.id === S.menu)?.title))}${btn("rename:" + S.menu, icon("text") + "이름 바꾸기", "item")}${btn("delete:" + S.menu, icon("trash") + "삭제", "item red")}`;
   return "";
 }
-const pages = { intro, home, browse, edit, library, settings, privacy };
+const pages = { intro, home, browse, edit, library, settings, help, privacy };
 export function screen() {
   const small = size(),
     dim = MODAL.includes(S.sheet);

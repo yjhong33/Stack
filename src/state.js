@@ -18,6 +18,8 @@ export const S = {
   binning: false, // and hovers over the bin
   tones: false, // quick colours after tapping the background
   tour: null, // { id, step }
+  lesson: 0, // page of the guide
+  lessonDone: false, // its scene has played
   projects: [],
   menu: null,
   assets: new Map(),

@@ -53,6 +53,33 @@ const { open, photos, assert } = require("./helpers.cjs");
   await page.waitForSelector(".tour");
   await tap("tour-next");
   assert.equal(await page.locator(".tour").count(), 0);
+
+  // The guide opens from home and runs from start to end without a jump.
+  await tap("help");
+  await page.waitForSelector(".page.help");
+  const frame = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('canvas[data-t="lesson"]'),
+        s = document.createElement("canvas");
+      s.width = 24;
+      s.height = 24;
+      const x = s.getContext("2d");
+      x.drawImage(c, 0, 0, 24, 24);
+      return [...x.getImageData(0, 0, 24, 24).data];
+    });
+  for (let i = 0; i < 4; i++) {
+    await page.waitForSelector('[data-a="lesson-again"]', { timeout: 9000 });
+    if (i === 3) break;
+    const rest = await frame();
+    await tap("lesson:1");
+    await page.waitForTimeout(20);
+    const next = await frame(),
+      gap = rest.reduce((v, n, k) => v + Math.abs(n - next[k]), 0) / 2304;
+    assert.ok(gap < 14, `guide jumps after page ${i + 1}: ${gap}`);
+  }
+  await tap("lesson:-1");
+  await tap("help-close");
+  await page.waitForSelector(".page.home");
   await t.bring(
     await photos(page, [
       ...Array.from({ length: 6 }, (_, i) => `2026:12:24 1${i}:00:00`),

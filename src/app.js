@@ -52,6 +52,7 @@ let pending = [], // imported but not yet stored with a project
   aborter = null,
   installPrompt = null,
   opener = null,
+  helpFrom = "home", // where the guide was opened
   toastUndo = false;
 
 /* ---- small services ---- */
@@ -187,6 +188,7 @@ const DEPTH = {
   settings: 1,
   browse: 2,
   privacy: 3,
+  help: 3,
   edit: 3,
 };
 const SPRING = "cubic-bezier(.2,.9,.25,1)";
@@ -339,7 +341,7 @@ window.addEventListener("popstate", async () => {
   if (S.focus >= 0) return (stay(), stage.closeCard());
   let to = location.hash.slice(1) || "home";
   if ((to === "edit" && !S.p) || (to === "browse" && !S.pick)) to = "home";
-  if (!Object.keys(DEPTH).includes(to)) to = "home";
+  if (to === "help" || !Object.keys(DEPTH).includes(to)) to = "home";
   try {
     await app.go(to, { replace: true });
   } catch (e) {
@@ -926,10 +928,20 @@ const actions = {
   },
   "tour-next": () => guide.next(),
   "tour-skip": () => guide.skip(),
-  "tour-replay": async () => {
-    await guide.replay();
-    await app.go("home");
+  help: async () => {
+    helpFrom = S.route;
+    S.lesson = 0;
+    await app.go("help");
+    stage.showLesson();
   },
+  lesson: (v) => {
+    S.lesson += Number(v);
+    stage.showLesson();
+    root.querySelector(".lesson-text h2")?.focus({ preventScroll: true });
+  },
+  "lesson-again": () => stage.showLesson(),
+  "help-close": () => app.go(helpFrom),
+  "help-start": () => app.go("home"),
   whole: () => stage.closeCard(),
   shut: () => app.shut(),
   sheet: (v) => (S.sheet === v ? app.shut() : app.open(v)),

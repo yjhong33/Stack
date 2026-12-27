@@ -244,18 +244,28 @@ function words(c, text, x, y, px, t, font, a = 1, rise = 0.7) {
   c.restore();
 }
 export const sceneAt = (t) => SCENES.findLastIndex((s) => t >= s);
-/** One picture of the story at `t` seconds. `foot` keeps room for controls. */
-export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
+/** One picture of the story at `t` seconds. `head` and `foot` keep room for the
+    status bar and controls; `quiet` leaves out the lines of text. */
+export function drawStory(
+  c,
+  W,
+  H,
+  t,
+  preview,
+  demo,
+  { head = 0, foot = 0, quiet = false } = {},
+) {
   const q = cast(demo);
   if (!q) return;
   const n = sceneAt(t),
     u = (t - SCENES[n]) * RATE,
-    room = H - foot,
+    room = H - head - foot,
     U = Math.min(W, room * 0.5625), // one phone-wide unit on any screen
     X = W / 2;
   c.fillStyle = "#151719";
   c.fillRect(0, 0, W, H);
   c.globalAlpha = 1;
+  c.translate(0, head);
   const items = q.base.items,
     PW = Math.min(U * 0.55, room * 0.31), // the page, with room for a tray
     PH = (PW * 16) / 9,
@@ -302,7 +312,7 @@ export function drawStory(c, W, H, t, preview, demo, { foot = 0 } = {}) {
   }
   words(
     c,
-    LINES[n],
+    quiet ? "" : LINES[n],
     X,
     room * (n === 4 ? 0.915 : 0.885),
     U * 0.074,

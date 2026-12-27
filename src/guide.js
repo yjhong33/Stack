@@ -2,7 +2,7 @@ import { S, app } from "./state.js";
 import * as store from "./storage.js";
 
 /* Short tips, shown once per screen beside the thing they talk about. They can
-   be skipped at any point and replayed from settings. `move` is the gesture
+   be skipped at any point. The guide below tells the whole way in one go. `move` is the gesture
    the little finger plays. */
 export const TOURS = {
   home: [
@@ -42,7 +42,7 @@ export const TOURS = {
     ],
     [
       ".stage",
-      "tap",
+      "tap edge",
       "배경을 누르면 색이 바뀌어요",
       "누를 때마다 다른 색을 보여드려요",
     ],
@@ -60,6 +60,37 @@ export const TOURS = {
     ],
   ],
 };
+/* The guide: one page per scene of the opening story. */
+export const LESSONS = [
+  [
+    "템플릿을 골라요",
+    ["홈에서 마음에 드는 템플릿을 눌러요", "편집할 때 언제든 바꿀 수 있어요"],
+  ],
+  [
+    "사진을 담아요",
+    [
+      "옆으로 밀어 날짜를 바꾸고, 위로 밀어 담아요",
+      "아래 그래프를 문지르면 날짜가 빨리 넘어가요",
+      "맨 위 제목을 누르면 앨범을 바꿀 수 있어요",
+    ],
+  ],
+  [
+    "취향대로 꾸며요",
+    [
+      "사진을 누르면 그 사진만 크게 편집해요",
+      "배경을 누르면 색이 바뀌어요",
+      "사진을 길게 누르면 옮기거나 지울 수 있어요",
+    ],
+  ],
+  [
+    "완성해서 공유해요",
+    [
+      "오른쪽 위 ‘다음’을 누르면 완성돼요",
+      "사진이나 영상으로 공유해요",
+      "만든 작업은 보관함에 저장돼요",
+    ],
+  ],
+];
 export async function begin(id) {
   if (S.tour || (await store.getSetting("tour-" + id))) return;
   if (S.sheet || S.busy) return;
@@ -83,10 +114,6 @@ export function skip() {
   S.tour = null;
   app.render();
 }
-export const replay = () =>
-  Promise.all(
-    Object.keys(TOURS).map((id) => store.setSetting("tour-" + id, false)),
-  );
 export function view() {
   if (!S.tour) return "";
   const { id, step } = S.tour,
