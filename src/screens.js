@@ -859,11 +859,13 @@ function output() {
     : ready
       ? "완성됐어요"
       : "만드는 중";
+  // The preview stays under the video, which shows once it really plays.
+  const loop = `<canvas data-t="loop" data-key="loop" style="aspect-ratio:${r(S.p)}" ${ready ? 'aria-hidden="true"' : 'role="img" aria-label="미리보기"'}></canvas>`;
   const view = ready
     ? video
-      ? `<video data-key="v${o.files[0].url}" src="${o.files[0].url}" autoplay muted loop playsinline aria-label="${label}"></video>`
+      ? `${loop}<video data-key="v${o.files[0].url}" class="${o.playing ? "on" : ""}" src="${o.files[0].url}" autoplay muted loop playsinline preload="auto" aria-label="${label}"></video>`
       : `<div class="shots ${shown.length > 1 ? "many" : ""}">${shown.map((f, i) => `<img src="${f.url}" alt="${label} ${i + 1}">`).join("")}</div>`
-    : `<canvas data-t="loop" style="aspect-ratio:${r(S.p)}" role="img" aria-label="미리보기"></canvas>`;
+    : loop;
   let foot;
   if (o.error)
     foot = `<p class="note center">${esc(o.error)}</p>${btn("make:" + o.kind, "다시 만들기", "pri")}${video ? btn("make:image", "사진으로 저장", "txt wide") : ""}`;

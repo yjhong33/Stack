@@ -787,6 +787,16 @@ function dropOutput() {
   for (const f of S.out?.files || []) URL.revokeObjectURL(f.url);
   S.out = null;
 }
+/* Playing, not merely loaded: its first picture is on screen by then. */
+root.addEventListener(
+  "playing",
+  (e) => {
+    if (!S.out || S.out.playing || !e.target.closest(".out-view")) return;
+    S.out.playing = true;
+    app.render();
+  },
+  true,
+);
 let again = "";
 async function make(kind) {
   if (S.busy) return;
@@ -1409,14 +1419,46 @@ function resize() {
       typing && vv
         ? Math.max(0, Math.round(innerHeight - vv.height * vv.scale))
         : 0;
-  S.size.kb = kb > 80 ? kb : 0;
-  document.documentElement.classList.toggle("typing", !!S.size.kb);
-  document.documentElement.style.setProperty("--kb", S.size.kb + "px");
-  if (S.size.kb) window.scrollTo(0, 0);
+  if (kb > 80) lastKb = kb;
+  raise(kb > 80 ? kb : 0);
+  follow();
   app.render();
 }
+let lastKb = 0,
+  settle = 0;
+function raise(kb) {
+  S.size.kb = kb;
+  document.documentElement.classList.toggle("typing", !!kb);
+  document.documentElement.style.setProperty("--kb", kb + "px");
+}
+/** iOS also slides the page up to show the field being typed in. The sheet
+    already sits above the keyboard, so undo that, or stay inside what is left
+    in view when iOS insists. */
+function follow() {
+  if (!vv || vv.scale > 1.01) return;
+  if (window.scrollY || vv.offsetTop > 0.5) window.scrollTo(0, 0);
+  const slid = S.size.kb ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty(
+    "--slid",
+    Math.min(slid, S.size.kb) + "px",
+  );
+}
 addEventListener("resize", resize);
+addEventListener("scroll", follow);
 vv?.addEventListener("resize", resize);
+vv?.addEventListener("scroll", follow);
+root.addEventListener("focusin", (e) => {
+  if (!isNative() || !["caption", "words"].includes(e.target.dataset?.i))
+    return;
+  // Make room before the keyboard arrives, so iOS has no reason to slide the
+  // page. The true height follows; without a keyboard the sheet comes back.
+  if (!S.size.kb) {
+    raise(lastKb || Math.round(innerHeight * (S.size.land ? 0.5 : 0.42)));
+    app.render();
+  }
+  clearTimeout(settle);
+  settle = setTimeout(resize, 900);
+});
 root.addEventListener(
   "focusout",
   (e) =>

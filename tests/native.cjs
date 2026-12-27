@@ -8,6 +8,18 @@ const { open, photos, assert } = require("./helpers.cjs");
     shots = (await photos(page, Array(5).fill(null), [600, 800])).map((f) =>
       f.buffer.toString("base64"),
     );
+  // A keyboard as iOS has it: what is in view shrinks, and the page may slide
+  // up under the status bar, whatever the page itself asks for.
+  await page.addInitScript(() => {
+    const vv = new EventTarget();
+    Object.assign(vv, { scale: 1, offsetTop: 0, height: innerHeight });
+    Object.defineProperty(window, "visualViewport", { value: vv });
+    window.keyboard = (height, offsetTop) => {
+      Object.assign(vv, { height: innerHeight - height, offsetTop });
+      vv.dispatchEvent(new Event("resize"));
+      vv.dispatchEvent(new Event("scroll"));
+    };
+  });
   await page.addInitScript((data) => {
     const calls = (window.calls = []),
       months = {
@@ -154,6 +166,53 @@ const { open, photos, assert } = require("./helpers.cjs");
   const p = await t.saved((p) => p.items.length === 2, "native project");
   assert.equal(p.title, "12월 24일");
   assert.equal((await calls()).filter((c) => c === "loadPhoto").length, 4);
+
+  // Writing under a photo: heading, field and fonts all stay in view above the
+  // keyboard, whether or not iOS slides the page, and all of it comes back.
+  await tap("sheet:photos");
+  await tap("card:0");
+  await tap("sheet:text");
+  const inView = () =>
+    page.evaluate(() => {
+      const { offsetTop: from, height } = visualViewport,
+        box = (q) => document.querySelector(q).getBoundingClientRect();
+      return {
+        head: Math.round(box(".sheet h2").top - from),
+        field: Math.round(box('[data-i="caption"]').top - from),
+        fonts: Math.round(from + height - box(".sheet .fonts").bottom),
+      };
+    });
+  await page.waitForTimeout(600);
+  const early = await page.evaluate(
+    () =>
+      innerHeight -
+      document.querySelector(".sheet .fonts").getBoundingClientRect().bottom,
+  );
+  assert.ok(early > 300, "room is made before the keyboard comes: " + early);
+  const seen = [];
+  for (const slid of [0, 361, 120]) {
+    await page.evaluate((v) => window.keyboard(361, v), slid);
+    await page.waitForTimeout(650);
+    const v = await inView();
+    seen.push(v);
+    assert.ok(v.head > 60 && v.field > v.head, "in view: " + JSON.stringify(v));
+    assert.ok(v.fonts >= 0 && v.fonts < 60, "no gap: " + JSON.stringify(v));
+  }
+  assert.deepEqual(seen[1], seen[0]);
+  await page.screenshot({ path: "review/native-typing.png" });
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => window.keyboard(0, 0));
+  await page.waitForTimeout(1000);
+  assert.deepEqual(
+    await page.evaluate(() => {
+      const r = document.querySelector("#app").getBoundingClientRect();
+      return [r.top, r.bottom - innerHeight];
+    }),
+    [0, 0],
+  );
+
+  if (await page.locator('[data-a="whole"]:visible').count())
+    await tap("whole");
 
   // Limited access says so and offers to change it.
   await page.evaluate(() => (window.access = "limited"));

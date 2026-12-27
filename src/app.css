@@ -126,6 +126,7 @@
   /* The home bar needs less than the whole inset. */
   --safe-b: max(0px, calc(env(safe-area-inset-bottom, 0px) - 10px));
   --kb: 0px;
+  --slid: 0px;
   font-family:
     StackUI, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR",
     system-ui, sans-serif;
@@ -178,7 +179,7 @@ em {
 /* ---- shell ---- */
 #app {
   position: fixed;
-  inset: 0;
+  inset: var(--slid) 0 calc(-1 * var(--slid));
   padding: max(var(--safe-t), 6px) env(safe-area-inset-right, 0px) var(--safe-b)
     env(safe-area-inset-left, 0px);
   overflow: hidden;
@@ -2215,6 +2216,16 @@ input[type="text"]::placeholder {
   width: auto;
   min-height: 0;
   object-fit: contain;
+}
+.out-view > * {
+  grid-area: 1 / 1;
+}
+.out-view video {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.out-view video.on {
+  opacity: 1;
 }
 .shots {
   position: relative;

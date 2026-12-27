@@ -579,7 +579,10 @@ function draw() {
     else if (kind === "reel") reel(c, W, H, k);
     else if (kind === "lesson") lesson(c, W, H);
     else if (kind === "loop")
-      drawScene(c, S.p, W, H, preview, { time: loopTime });
+      drawScene(c, S.p, W, H, preview, {
+        time: loopTime,
+        scene: timeline(S.p).groups.length - 1,
+      });
     else if (kind === "draft") pick.drawDraft(c, W, H, k, preview);
     else if (showing && showTime !== Infinity)
       drawScene(c, demo(arg), W, H, preview, { time: showTime });
@@ -671,9 +674,15 @@ export function play() {
 export function loop() {
   cancelAnimationFrame(playRaf);
   if (calm()) loopTime = Infinity;
+  else loopTime = 0;
   const t0 = performance.now(),
     step = (n) => {
       if (!document.querySelector('canvas[data-t="loop"]')) return;
+      if (S.out?.playing) {
+        // Rests on the finished picture under the video, which starts on it too.
+        loopTime = Infinity;
+        return schedule();
+      }
       loopTime = Math.max(0, ((n - t0) / 1000) % timeline(S.p).duration);
       schedule();
       playRaf = requestAnimationFrame(step);

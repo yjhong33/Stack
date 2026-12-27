@@ -101,6 +101,10 @@ export async function exportVideo(
       });
       try {
         encoder.configure(config);
+        // Whole pictures only where a scene begins, so still parts stay steady.
+        const whole = new Set(
+          timing.groups.map((g) => Math.ceil(g.start * 30 - 1e-6)),
+        );
         for (let i = 0; i < timing.frames; i++) {
           if (signal?.aborted) throw abort();
           if (failure) throw failure;
@@ -110,11 +114,12 @@ export async function exportVideo(
             duration: Math.round(1e6 / 30),
           });
           try {
-            encoder.encode(frame, { keyFrame: i % 60 === 0 });
+            encoder.encode(frame, { keyFrame: whole.has(i) });
           } finally {
             frame.close();
           }
-          if (encoder.encodeQueueSize > 8) await encoder.flush();
+          while (encoder.encodeQueueSize > 8 && !failure && !signal?.aborted)
+            await tick();
           if (i % 4 === 0) {
             progress(i / timing.frames);
             await tick();

@@ -132,6 +132,30 @@ const probe = (file) =>
       .evaluate((v) => (Number.isFinite(v.duration) ? v.duration : 0)),
   );
   assert.ok(Number(info.format.duration) > 3);
+  // Nothing blinks: no two neighbouring pictures differ much, nor do the last
+  // and the first, which meet when the video repeats.
+  const size = 54 * 68,
+    raw = execFileSync(
+      "ffmpeg",
+      `-v error -i ${file} -vf scale=54:68,format=gray -f rawvideo -`.split(
+        " ",
+      ),
+      { maxBuffer: 1e8 },
+    ),
+    shots = raw.length / size,
+    gap = (a, b) => {
+      let v = 0;
+      for (let i = 0; i < size; i++)
+        v += Math.abs(raw[a * size + i] - raw[b * size + i]);
+      return v / size;
+    };
+  let jump = 0;
+  for (let i = 1; i < shots; i++) jump = Math.max(jump, gap(i, i - 1));
+  assert.ok(jump < 20, "largest step between pictures: " + jump);
+  assert.ok(gap(0, shots - 1) < 4, "the video repeats without a seam");
+  // The preview hands over to the video only when it plays.
+  await page.waitForSelector(".out-view video.on");
+  assert.equal(await page.locator(".out-view canvas").count(), 1);
   assert.doesNotMatch(await page.locator(".sheet").innerText(), /mp4|png/i);
   await tap("shut");
 
