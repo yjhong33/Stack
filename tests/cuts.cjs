@@ -30,11 +30,16 @@ const fs = require("node:fs"),
   // The first question narrows the templates down.
   const shown = () =>
     page.locator(".tpl b").evaluateAll((l) => l.map((e) => e.textContent));
-  assert.deepEqual(await shown(), ["스크랩", "매거진", "스택"]);
+  assert.deepEqual(await shown(), ["스택", "매거진", "스크랩"]);
   await tap("shape:one");
   assert.deepEqual(await shown(), ["필름 카드"]);
   await tap("shape:four");
-  assert.deepEqual(await shown(), ["기본 네 컷", "세로 네 컷", "체크 액자"]);
+  assert.deepEqual(await shown(), [
+    "세로 네 컷",
+    "블랙 네 컷",
+    "네모 네 컷",
+    "체크 액자",
+  ]);
   await t.template("booth");
   await t.add(await photos(page, Array(4).fill("2026:12:24 09:12:00")));
   let p = await t.saved(
@@ -118,22 +123,28 @@ const fs = require("node:fs"),
   await t.saved((p) => p.motion === "full" && p.ratio === "1:1", "square");
   await tap("tab:layout");
   assert.deepEqual(await names("motion"), [
-    "scatter",
     "stack",
+    "scatter",
     "cover",
     "full",
+    "tall",
     "full",
     "cuts",
     "booth",
   ]);
+  await tap("motion:tall");
+  await t.saved((p) => p.motion === "tall" && !p.line, "one column");
   await tap("motion:booth");
   await t.saved((p) => p.motion === "booth", "smaller variant");
   await tap("undo");
+  await t.saved((p) => p.motion === "tall", "undone");
   await tap("shut");
 
   // A piece in a theme and layout no longer on offer opens as it was. Both
   // stand first in their lists, only for this piece.
   await tap("back");
+  await page.waitForSelector(".home");
+  await page.waitForTimeout(1200); // the last save, with its picture
   await page.evaluate(
     () =>
       new Promise((ok, no) => {
@@ -164,7 +175,7 @@ const fs = require("node:fs"),
   assert.deepEqual((await names("theme")).slice(0, 2), ["cafe", "classic"]);
   assert.equal((await names("theme")).length, 8);
   await tap("tab:layout");
-  assert.deepEqual((await names("motion")).slice(0, 2), ["cascade", "scatter"]);
+  assert.deepEqual((await names("motion")).slice(0, 2), ["cascade", "stack"]);
   await tap("tab:theme");
   await tap("theme:noir");
   await t.saved((p) => p.theme === "noir" && p.motion === "cascade", "changed");

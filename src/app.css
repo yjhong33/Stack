@@ -702,11 +702,6 @@ canvas:focus-visible {
     text-align: center;
   }
 }
-@media (max-width: 559px) {
-  .cols.four > :first-child {
-    flex-grow: 2.2;
-  }
-}
 .cols {
   display: flex;
   gap: 10px;

@@ -135,8 +135,13 @@ async function open(options = {}) {
   const template = async (id) => {
     await tap(
       "shape:" +
-        ({ single: "one", full: "four", cuts: "four", booth: "four" }[id] ||
-          "many"),
+        ({
+          single: "one",
+          full: "four",
+          tall: "four",
+          cuts: "four",
+          booth: "four",
+        }[id] || "many"),
     );
     chosen = Number(
       await page.locator(`.tpl[data-key="t${id}"]`).getAttribute("data-n"),

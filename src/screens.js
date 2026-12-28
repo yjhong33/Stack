@@ -13,6 +13,7 @@ import {
   timeline,
   isLook2,
   isCut,
+  isFull,
   hasLine,
   defaultLook,
   captionFor,
@@ -127,12 +128,12 @@ function home() {
     },
     last = S.projects.slice(0, 8),
     list = SHAPES[S.shape][3],
-    // A tall one on the left, the rest beside it.
+    // Side by side in reading order, so the first stays top left.
     cols =
       S.size.w >= 560
         ? list.map((n) => [n])
         : list.length > 1
-          ? [[list[0]], list.slice(1)]
+          ? [0, 1].map((k) => list.filter((_, i) => i % 2 === k))
           : [list];
   return `<section class="page home">${top('<span class="word">Stack</span>', ib("help", "help", "사용법 보기"))}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
     last.length
@@ -601,6 +602,7 @@ const WIRES = {
   cover: 3,
   booth: 4,
   full: 4,
+  tall: 4,
   cuts: 4,
   grid: 4,
   cascade: 5,
@@ -695,7 +697,9 @@ function low() {
             : OLD_MODES
           ).map((m) => ({
             a: "motion:" + m,
-            t: look2 ? `wire|${m}|${WIRES[m] || 6}` : "layout|" + m,
+            t: look2
+              ? `wire|${m === "full" && FOURS[p.motion] ? p.motion : m}|${WIRES[m] || 6}`
+              : "layout|" + m,
             w: 50,
             h: 72,
             name: MODES[m],
@@ -712,7 +716,7 @@ function low() {
                   ]),
                   "네 컷 모양",
                 ) +
-                (p.motion === "full"
+                (isFull(p)
                   ? ""
                   : ib(
                       "tilt:" + (lean < 0.5 ? 1 : 0),
@@ -793,7 +797,7 @@ function low() {
       return ["종이", thumbs(list) + tints(p.tint || "", bare)];
     }
     case "bg": {
-      if (look2 && p.motion === "full")
+      if (look2 && isFull(p))
         return [
           "배경",
           `<p class="note">사진이 화면을 꽉 채워서 배경 대신 종이가 보여요</p>${tints(p.tint || "")}`,

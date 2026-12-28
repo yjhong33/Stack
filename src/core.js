@@ -6,7 +6,8 @@ export const MODES = {
   grid: "그리드",
   full: "네 컷",
   booth: "액자 네 컷",
-  cuts: "세로 네 컷",
+  tall: "세로 네 컷",
+  cuts: "네 컷 띠",
   strip: "포토부스",
   cover: "매거진",
   cascade: "하루 기록",
@@ -350,10 +351,16 @@ export const THEMES_SHOWN = [
   "cherry",
   "gelato",
 ];
-/** Of the three with four photos only the full page is listed; the smaller
-    ones are its variants. */
-export const MODES_SHOWN = ["scatter", "stack", "cover", "full"];
-export const FOURS = { full: "꽉 차게", cuts: "세로 띠", booth: "액자" };
+/** Of the four with four photos one is listed; the rest are its variants. */
+export const MODES_SHOWN = ["stack", "scatter", "cover", "full"];
+export const FOURS = {
+  tall: "세로",
+  full: "네모",
+  cuts: "띠",
+  booth: "액자",
+};
+/** Four photos over the whole page, in one column or two. */
+export const isFull = (p) => ["full", "tall"].includes(p.motion);
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -373,10 +380,10 @@ export const LOOKS = {
 export const isLook2 = (p) => p.look === 2;
 /** Layouts that print their photos on one shared sheet of paper. */
 export const isCut = (p) =>
-  isLook2(p) && ["strip", "full", "booth", "cuts"].includes(p.motion);
+  isLook2(p) && ["strip", "full", "tall", "booth", "cuts"].includes(p.motion);
 /** The ones that carry one line of writing at the foot of the sheet. */
 export const hasLine = (p) =>
-  isLook2(p) && ["full", "booth", "cuts"].includes(p.motion);
+  isLook2(p) && ["full", "tall", "booth", "cuts"].includes(p.motion);
 /** The filter name used when a photo has no filter of its own. */
 export const defaultLook = (p) =>
   p.filter > 0 ? STYLES[p.theme].look : "orig";
@@ -466,7 +473,7 @@ export function createProject(assets = [], extra = {}) {
   };
 }
 export function perScene(p) {
-  if (["grid", "full", "booth", "cuts"].includes(p.motion)) return 4;
+  if (["grid", "full", "tall", "booth", "cuts"].includes(p.motion)) return 4;
   if (p.motion === "strip") return isLook2(p) ? 8 : 4;
   if (p.motion === "scatter") return 6;
   if (p.motion === "cover") return 3;
@@ -586,7 +593,7 @@ export function fullPage(p, W, H, n) {
   const m = (STYLES[p.theme].family === "check" ? 0.055 : 0.02) * W,
     gap = 0.02 * W,
     foot = p.line ? 0.115 * W : 0,
-    cols = n === 4 ? 2 : 1,
+    cols = n === 4 && p.motion !== "tall" ? 2 : 1,
     rows = Math.ceil(n / cols);
   return {
     m,
@@ -677,7 +684,7 @@ export function layout2(p, W, H, n, i) {
       },
     };
   }
-  if (p.motion === "full") {
+  if (isFull(p)) {
     const q = fullPage(p, W, H, n);
     return {
       w: q.w,
@@ -801,7 +808,7 @@ export function cardShape(p, item, strip = false) {
       : { h: 1, box: [0, 0, 1, 1], text: 0 };
   if (strip && hasLine(p)) {
     let h = p.motion === "booth" ? 1.36 : 0.74;
-    if (p.motion === "full") {
+    if (isFull(p)) {
       const at = Math.max(
           0,
           p.items.findIndex((i) => i.id === item.id),

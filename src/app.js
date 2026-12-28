@@ -11,6 +11,7 @@ import {
   isLook2,
   hasLine,
   isCut,
+  isFull,
   light,
   STYLES,
   perScene,
@@ -472,7 +473,7 @@ async function start(assets, extra = {}) {
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
     // A full page is all photos until something is written.
     line:
-      S.draft?.motion === "full"
+      S.draft && isFull(S.draft)
         ? ""
         : main
           ? main.replaceAll("-", ".")

@@ -1,4 +1,4 @@
-import { createProject } from "./core.js";
+import { createProject, isFull } from "./core.js";
 /** Coloured paper with a word on it, taped to the page. */
 const scrap = (style, text, x, y, size, rotation) => ({
   id: "t-" + style,
@@ -81,8 +81,8 @@ export const TEMPLATES = [
   {
     id: "cuts",
     from: 4,
-    name: "세로 네 컷",
-    line: "세로로 이어지는 네 컷",
+    name: "블랙 네 컷",
+    line: "검은 종이 띠에 이어지는 네 컷",
     max: 4,
     set: {
       motion: "cuts",
@@ -94,18 +94,26 @@ export const TEMPLATES = [
   {
     id: "full",
     from: 0,
-    name: "기본 네 컷",
-    line: "화면을 꽉 채우는 네 컷",
+    name: "네모 네 컷",
+    line: "큰 직사각형 네 장이 화면을 꽉 채워요",
     max: 4,
     // The ground shows once a smaller variant is chosen.
     set: { motion: "full", background: "#a3bdd1", pattern: "sun" },
   },
+  {
+    id: "tall",
+    from: 1,
+    name: "세로 네 컷",
+    line: "세로로 이어진 네 장이 화면을 꽉 채워요",
+    max: 4,
+    set: { motion: "tall", background: "#a3bdd1", pattern: "sun" },
+  },
 ];
 /** What the first screen asks: how the result is built, then only what fits. */
 export const SHAPES = {
-  one: ["한 장", "1장", "stack|1", [2]],
-  four: ["네 컷", "4장", "full|4", [6, 5, 4]],
-  many: ["여러 장", "3~8장", "scatter|6", [0, 1, 3]],
+  many: ["여러 컷", "3~8장", "stack|3", [3, 0, 1]],
+  four: ["네 컷", "4장", "full|4", [7, 6, 5, 4]],
+  one: ["한 컷", "1장", "stack|1", [2]],
 };
 export const templateOf = (id) =>
   TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
@@ -126,7 +134,7 @@ export function example(id, photos) {
     ),
     p = fromTemplate(id, list);
   p.font = "caveat";
-  if (p.motion !== "full") p.line = "our little days";
+  if (!isFull(p)) p.line = "our little days";
   p.items.forEach((item, i) => {
     // The large photo of a magazine page has others lying on its caption.
     item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";
