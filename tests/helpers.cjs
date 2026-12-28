@@ -139,7 +139,7 @@ async function open(options = {}) {
           single: "one",
           full: "four",
           tall: "four",
-          cuts: "four",
+          step: "four",
           booth: "four",
         }[id] || "many"),
     );

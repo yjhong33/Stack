@@ -471,16 +471,9 @@ async function start(assets, extra = {}) {
     id: crypto.randomUUID(),
     items: createProject(assets).items,
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
-    // A full page is all photos until something is written.
-    line:
-      S.draft && isFull(S.draft)
-        ? ""
-        : main
-          ? main.replaceAll("-", ".")
-          : own
-            ? ""
-            : "our little days",
-    ...(own ? {} : { sample: true, font: "caveat" }),
+    line: main ? main.replaceAll("-", ".") : own ? "" : "our little days",
+    ...(own ? {} : { sample: true }),
+    ...(own || (S.draft && isFull(S.draft)) ? {} : { font: "caveat" }),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     ...extra,

@@ -722,6 +722,8 @@ canvas:focus-visible {
   transform: scale(0.98);
 }
 .tpl canvas {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
   width: 100%;
   display: block;
   border-radius: var(--r);

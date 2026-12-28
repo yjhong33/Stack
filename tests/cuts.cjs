@@ -75,24 +75,24 @@ const fs = require("node:fs"),
   await tap("shut");
   await page.waitForSelector(".sheet.low", { state: "detached" });
 
-  // The long strip, from the layouts, keeps photos and writing.
-  await t.style("layout");
-  await tap("motion:cuts");
-  await tap("tab:theme");
-  await tap("theme:cut");
-  await tap("shut");
-  p = await t.saved((p) => p.motion === "cuts" && p.theme === "cut", "strip");
-  assert.equal(p.items.length, 4);
-  assert.equal(p.line, "우리의 네 컷");
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: "review/cuts-strip.png" });
-
   // A colour chosen for the background is seen: the photo behind goes away.
   await tap("sheet:bg");
   await page.locator('.sheet [data-a^="background:#"]').first().click();
   await t.saved((p) => p.pattern !== "photo" && p.background, "colour behind");
   await tap("pattern:photo");
   await tap("shut");
+
+  // The black film print, from the layouts, keeps photos and writing.
+  await t.style("layout");
+  await tap("motion:step");
+  await tap("tab:theme");
+  await tap("theme:cut");
+  await tap("shut");
+  p = await t.saved((p) => p.motion === "step" && p.theme === "cut", "film");
+  assert.equal(p.items.length, 4);
+  assert.equal(p.line, "우리의 네 컷");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "review/cuts-strip.png" });
 
   // Saved as one picture.
   await tap("make:video");
@@ -109,13 +109,15 @@ const fs = require("node:fs"),
     page
       .locator(`.sheet [data-a^="${pre}:"]`)
       .evaluateAll((l) => l.map((e) => e.dataset.a.split(":")[1]));
-  // Four photos over the whole page: no writing, so nothing but photos and
-  // the thin paper between them, in every shape of page.
+  // Photo booth prints: the page is the paper, with the date as its title.
   await tap("back");
   await page.waitForSelector(".home");
   await t.template("full");
   await t.add(await photos(page, Array(4).fill("2026:12:25 09:12:00")));
-  p = await t.saved((p) => p.motion === "full" && !p.line, "full page");
+  p = await t.saved(
+    (p) => p.motion === "full" && p.line === "2026.12.25",
+    "title",
+  );
   assert.equal(p.items.length, 4);
   await page.waitForTimeout(700);
   await t.style("ratio");
@@ -129,11 +131,21 @@ const fs = require("node:fs"),
     "full",
     "tall",
     "full",
-    "cuts",
+    "step",
     "booth",
   ]);
   await tap("motion:tall");
-  await t.saved((p) => p.motion === "tall" && !p.line, "one column");
+  await t.saved((p) => p.motion === "tall", "long strips");
+  // A photo in the second copy of the strip opens the same photo.
+  await tap("shut");
+  await page.waitForSelector(".sheet.low", { state: "detached" });
+  await page.waitForTimeout(500);
+  const b2 = await canvas.boundingBox();
+  await page.touchscreen.tap(b2.x + b2.width * 0.7, b2.y + b2.height * 0.44);
+  await page.waitForSelector('[data-a="whole"]');
+  await tap("whole");
+  await page.waitForTimeout(700);
+  await t.style("layout");
   await tap("motion:booth");
   await t.saved((p) => p.motion === "booth", "smaller variant");
   await tap("undo");

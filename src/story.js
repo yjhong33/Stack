@@ -33,7 +33,7 @@ const PAPER = "#f8f4ea";
 /* The second scene's layouts, in the order they are tapped. */
 const LAYOUTS = [
   ["stack", 0],
-  ["cuts", 0.95],
+  ["full", 0.95],
   ["cover", 1.8],
   ["scatter", 2.65],
 ];
@@ -82,7 +82,7 @@ function cast(demo) {
   set = {
     base,
     bare,
-    cuts: demo("cuts"),
+    step: demo("step"),
     cover: { ...demo("cover"), ratio: "9:16" },
     ghosts: base.items.map((_, i) => ({
       ...blank,
@@ -770,7 +770,7 @@ export function drawStory(
     w = mix(PW * 1.16, Math.min(U * 0.43, room * 0.25), smooth(u / 0.55)),
     y = mix(room * 0.42, room * 0.345, smooth(u / 0.55));
   for (const [p, a] of [
-    [q.cuts, -1],
+    [q.step, -1],
     [q.cover, 1],
   ])
     if (u > 0.5)

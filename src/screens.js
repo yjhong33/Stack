@@ -709,11 +709,10 @@ function low() {
           `<div class="both">${
             FOURS[p.motion] && look2
               ? seg(
-                  Object.entries(FOURS).map(([m, name]) => [
-                    "motion:" + m,
-                    name,
-                    p.motion === m,
-                  ]),
+                  Object.entries(FOURS)
+                    // The small strip only for pieces already made with it.
+                    .filter(([m]) => m !== "cuts" || p.motion === m)
+                    .map(([m, name]) => ["motion:" + m, name, p.motion === m]),
                   "네 컷 모양",
                 ) +
                 (isFull(p)
@@ -800,7 +799,7 @@ function low() {
       if (look2 && isFull(p))
         return [
           "배경",
-          `<p class="note">사진이 화면을 꽉 채워서 배경 대신 종이가 보여요</p>${tints(p.tint || "")}`,
+          `<p class="note">이 네 컷은 화면 전체가 종이예요. 종이 색을 골라 보세요</p>${tints(p.tint || "")}`,
         ];
       const c = groundOf(p),
         now = p.pattern || (look2 && STYLES[p.theme].pattern) || "";

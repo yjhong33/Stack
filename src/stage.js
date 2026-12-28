@@ -255,6 +255,7 @@ function piece(c, W, H, u) {
         y: v.y / u,
         w: v.w / u,
         h: v.h / u,
+        twin: v.twin / u,
       }));
     c.restore();
   }
@@ -551,8 +552,10 @@ function wire(c, motion, n, W, H) {
     c.save();
     c.translate(g.x, g.y);
     c.rotate(g.angle);
-    if (q) box(-g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
-    else {
+    if (q) {
+      box(-g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
+      if (g.twin) box(g.twin - g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
+    } else {
       paper(g.h);
       const e = g.w * 0.07;
       box(e - g.w / 2, e - g.h / 2, g.w - 2 * e, g.w - 2 * e, "#8ea5b6");
@@ -880,7 +883,8 @@ const point = (e, el) => {
 const cardAt = (lx, ly, skip = -1) => {
   for (const c of [...hits].reverse()) {
     if (c.index === skip) continue;
-    const ax = lx - c.x,
+    // Either copy of a photo that is printed twice.
+    const ax = lx - c.x - (c.twin && lx > c.twin ? c.twin : 0),
       ay = ly - c.y,
       px = ax * Math.cos(c.angle) + ay * Math.sin(c.angle),
       py = -ax * Math.sin(c.angle) + ay * Math.cos(c.angle);

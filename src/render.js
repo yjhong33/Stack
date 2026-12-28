@@ -174,6 +174,82 @@ function checks(c, x, y, w, h, q, ink) {
   for (let i = 2; i < ny - 1; i += 2)
     for (const v of [x, x + w - q]) c.fillRect(v, y + i * qy, q, qy);
 }
+/** What a photo booth prints around the photos: the title or date, and small
+    frame marks along the film. */
+function printed(c, p, q, u, h, ink) {
+  const line = p.line || "",
+    write = (font, px, room) => {
+      do {
+        c.font = fontCSS(font, px);
+        px *= 0.95;
+      } while (c.measureText(line).width > room && px > u * 0.012);
+    },
+    wedge = (x, y, r, turn) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.beginPath();
+      c.moveTo(r, 0);
+      c.lineTo(-r * 0.7, -r * 0.8);
+      c.lineTo(-r * 0.7, r * 0.8);
+      c.fill();
+      c.restore();
+    },
+    mark = (text, x, y, turn = 0) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.fillText(text, 0, 0);
+      c.restore();
+    };
+  c.save();
+  c.fillStyle = ink;
+  c.textBaseline = "middle";
+  c.textAlign = "center";
+  if (q.twin) {
+    // Written up the film edge beside each photo, as on a strip of negatives.
+    for (let k = 0; k < 2; k++) {
+      const x = k * q.twin,
+        edge = x + q.left + q.w + (q.twin - q.left - q.w) / 2;
+      for (let i = 0; i < q.rows; i++) {
+        const y = q.top + i * (q.h + q.gap);
+        wedge(x + q.left / 2, y + q.h * 0.16, u * 0.0085, -Math.PI / 2);
+        c.font = fontCSS("clean", u * 0.02);
+        mark(String(i + 1), edge, y + q.h * 0.93, -Math.PI / 2);
+        if (!line) continue;
+        write(p.font, u * 0.026, q.h * 0.66);
+        mark(line, edge, y + q.h * 0.45, -Math.PI / 2);
+      }
+    }
+    // Where the two prints are cut apart.
+    c.globalAlpha = 0.16;
+    c.fillRect(q.twin - u * 0.001, 0, u * 0.002, h);
+    c.restore();
+    return;
+  }
+  const wide = u - 2 * q.left;
+  if (q.step) {
+    const y1 = q.top * 0.5,
+      y2 = h - q.foot * 0.45;
+    c.font = fontCSS("clean", u * 0.024);
+    [0.08, 0.36, 0.64, 0.92].forEach((k, i) => {
+      const x = q.left + wide * k;
+      wedge(x, y1, u * 0.0095, 0);
+      mark(String(i + 1), x + u * 0.027, y1);
+      mark(String(i + 1), x + u * 0.027, y2);
+      wedge(x, y2, u * 0.0095, 0);
+    });
+    if (line) {
+      write(p.font, u * 0.058, q.w * 0.96);
+      c.textAlign = "left";
+      c.fillText(line, q.left + q.w + q.gap, q.top + q.step * 0.5);
+    }
+  } else if (line) {
+    write(p.font, u * 0.072, wide);
+    c.fillText(line, u / 2, q.top - u * 0.085);
+  }
+  c.restore();
+}
 /** The paper that several photos are printed on, with its line of writing. */
 function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
   const card = p.tint || STYLES[p.theme].card,
@@ -188,8 +264,8 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
   c.fillStyle = card;
   c.fillRect(-q, -q, u + 2 * q, h + 2 * q);
   c.restore();
-  if (full && STYLES[p.theme].family === "check")
-    checks(c, 0, 0, u, h, full.m * 0.75, STYLES[p.theme].ink);
+  if (full && !full.twin && STYLES[p.theme].family === "check")
+    checks(c, 0, 0, u, h, u * 0.05, STYLES[p.theme].ink);
   if (q) checks(c, -q, -q, u + 2 * q, h + 2 * q, q, STYLES[p.theme].ink);
   paper(c, u, h, 0.16, u / 420);
   if (film) {
@@ -203,21 +279,17 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
       (t + 2 * m) * u,
     );
   }
+  if (full) return printed(c, p, full, u, h, ink);
   if (!p.line) return;
   c.fillStyle = ink;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  let f = u * (full ? 0.062 : film ? 0.075 : 0.1);
+  let f = u * (film ? 0.075 : 0.1);
   do {
     c.font = fontCSS(p.font, f);
     f *= 0.95;
   } while (c.measureText(p.line).width > u * 0.8 && f > u * 0.03);
-  c.fillText(
-    p.line,
-    u / 2,
-    h - (full ? full.m + full.foot / 2 : u * (film ? 0.1 : 0.135)),
-    u * 0.86,
-  );
+  c.fillText(p.line, u / 2, h - u * (film ? 0.1 : 0.135), u * 0.86);
 }
 function base(c, style, card, w, h) {
   const { family } = style;
@@ -779,54 +851,65 @@ export function drawScene(
     const index = f.offset + j,
       g = place(p, W, H, f.count, j),
       h = g.w * cardShape(p, item, cut).h;
-    hits.push({ index, x: g.x, y: g.y, w: g.w, h, angle: g.angle });
+    hits.push({
+      index,
+      x: g.x,
+      y: g.y,
+      w: g.w,
+      h,
+      angle: g.angle,
+      twin: g.twin || 0,
+    });
     const a = appear(j);
     if (!a || index === skip) return;
     const k = Math.pow(1 - a, 3);
-    c.save();
-    c.globalAlpha = Math.min(1, a * 2);
-    let { x, y, angle } = g,
-      size = 1 + k * 0.07;
-    if (glide) {
-      const q = glide.from.get(item.id),
-        t = glide.k;
-      if (q) {
-        x = q.x * W + (x - q.x * W) * t;
-        y = q.y * H + (y - q.y * H) * t;
-        angle = q.angle + (angle - q.angle) * t;
-        size = (q.w * W + (g.w - q.w * W) * t) / g.w;
-      } else {
-        size = 0.6 + 0.4 * t;
-        c.globalAlpha = clamp(t * 1.6, 0, 1);
+    // The strip that is printed twice shows every photo twice.
+    for (const dx of g.twin ? [0, g.twin] : [0]) {
+      c.save();
+      c.globalAlpha = Math.min(1, a * 2);
+      let { x, y, angle } = g,
+        size = 1 + k * 0.07;
+      if (glide) {
+        const q = glide.from.get(item.id),
+          t = glide.k;
+        if (q) {
+          x = q.x * W + (x - q.x * W) * t;
+          y = q.y * H + (y - q.y * H) * t;
+          angle = q.angle + (angle - q.angle) * t;
+          size = (q.w * W + (g.w - q.w * W) * t) / g.w;
+        } else {
+          size = 0.6 + 0.4 * t;
+          c.globalAlpha = clamp(t * 1.6, 0, 1);
+        }
       }
+      if (lift?.index === index) {
+        x += lift.dx * W;
+        y += lift.dy * H;
+        angle *= 1 - lift.k;
+        size *= 1 + 0.1 * lift.k;
+      } else if (lift?.over === index) size *= 1 - 0.07 * lift.k;
+      if (item.ghost) c.globalAlpha *= 0.62;
+      c.translate(x + dx, y - k * H * 0.065);
+      c.rotate(angle - k * 0.13);
+      c.scale(size, size);
+      const tile = assets.tile(p, item, g.w, {
+          strip: cut,
+          number: index + 1,
+          shade: !cut,
+        }),
+        edge = tile.edge || 0;
+      c.drawImage(
+        tile,
+        -g.w / 2 - edge * g.w,
+        -h / 2 - edge * g.w,
+        g.w * (1 + 2 * edge),
+        h + 2 * edge * g.w,
+      );
+      c.translate(-g.w / 2, -h / 2);
+      for (const s of item.stickers || [])
+        drawSticker(c, s, g.w, h, assets.images);
+      c.restore();
     }
-    if (lift?.index === index) {
-      x += lift.dx * W;
-      y += lift.dy * H;
-      angle *= 1 - lift.k;
-      size *= 1 + 0.1 * lift.k;
-    } else if (lift?.over === index) size *= 1 - 0.07 * lift.k;
-    if (item.ghost) c.globalAlpha *= 0.62;
-    c.translate(x, y - k * H * 0.065);
-    c.rotate(angle - k * 0.13);
-    c.scale(size, size);
-    const tile = assets.tile(p, item, g.w, {
-        strip: cut,
-        number: index + 1,
-        shade: !cut,
-      }),
-      edge = tile.edge || 0;
-    c.drawImage(
-      tile,
-      -g.w / 2 - edge * g.w,
-      -h / 2 - edge * g.w,
-      g.w * (1 + 2 * edge),
-      h + 2 * edge * g.w,
-    );
-    c.translate(-g.w / 2, -h / 2);
-    for (const s of item.stickers || [])
-      drawSticker(c, s, g.w, h, assets.images);
-    c.restore();
   };
   items.forEach((item, j) => {
     if (lift?.index !== f.offset + j) drawItem(item, j);

@@ -7,6 +7,7 @@ export const MODES = {
   full: "네 컷",
   booth: "액자 네 컷",
   tall: "세로 네 컷",
+  step: "엇갈린 네 컷",
   cuts: "네 컷 띠",
   strip: "포토부스",
   cover: "매거진",
@@ -356,11 +357,12 @@ export const MODES_SHOWN = ["stack", "scatter", "cover", "full"];
 export const FOURS = {
   tall: "세로",
   full: "네모",
+  step: "엇갈림",
   cuts: "띠",
   booth: "액자",
 };
-/** Four photos over the whole page, in one column or two. */
-export const isFull = (p) => ["full", "tall"].includes(p.motion);
+/** Four photos on a page that is itself the paper. */
+export const isFull = (p) => ["full", "tall", "step"].includes(p.motion);
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -380,10 +382,11 @@ export const LOOKS = {
 export const isLook2 = (p) => p.look === 2;
 /** Layouts that print their photos on one shared sheet of paper. */
 export const isCut = (p) =>
-  isLook2(p) && ["strip", "full", "tall", "booth", "cuts"].includes(p.motion);
+  isLook2(p) &&
+  ["strip", "full", "tall", "step", "booth", "cuts"].includes(p.motion);
 /** The ones that carry one line of writing at the foot of the sheet. */
 export const hasLine = (p) =>
-  isLook2(p) && ["full", "tall", "booth", "cuts"].includes(p.motion);
+  isLook2(p) && ["full", "tall", "step", "booth", "cuts"].includes(p.motion);
 /** The filter name used when a photo has no filter of its own. */
 export const defaultLook = (p) =>
   p.filter > 0 ? STYLES[p.theme].look : "orig";
@@ -473,7 +476,8 @@ export function createProject(assets = [], extra = {}) {
   };
 }
 export function perScene(p) {
-  if (["grid", "full", "tall", "booth", "cuts"].includes(p.motion)) return 4;
+  if (["grid", "full", "tall", "step", "booth", "cuts"].includes(p.motion))
+    return 4;
   if (p.motion === "strip") return isLook2(p) ? 8 : 4;
   if (p.motion === "scatter") return 6;
   if (p.motion === "cover") return 3;
@@ -586,24 +590,33 @@ const rnd = (n) => {
   return (v - Math.floor(v)) * 2 - 1;
 };
 export const RING = 0.07; // the checked border, by the width inside it
-/** One sheet: two by two in a wide mount, or a long strip of four. */
-/** Photos that fill the page to its edges, with a thin line of paper between.
-    The foot opens only when something is written there. */
+/** Four photos as a photo booth prints them, the page being the paper itself.
+    `tall`: a long strip, printed twice side by side. `full`: two by two with a
+    title above. `step`: two by two with the right column lower, its title in
+    the step. */
 export function fullPage(p, W, H, n) {
-  const m = (STYLES[p.theme].family === "check" ? 0.055 : 0.02) * W,
-    gap = 0.02 * W,
-    foot = p.line ? 0.115 * W : 0,
-    cols = n === 4 && p.motion !== "tall" ? 2 : 1,
-    rows = Math.ceil(n / cols);
-  return {
-    m,
-    gap,
-    foot,
-    cols,
-    w: (W - 2 * m - gap * (cols - 1)) / cols,
-    h: (H - 2 * m - foot - gap * (rows - 1)) / rows,
-  };
+  const two = n === 4 && p.motion !== "tall",
+    twin = p.motion === "tall",
+    step = two && p.motion === "step" ? 0.105 * W : 0,
+    cols = two ? 2 : 1,
+    rows = Math.ceil(n / cols),
+    gap = (twin ? 0.014 : 0.016) * W,
+    left = (twin ? 0.032 : 0.075) * W,
+    right = (twin ? 0.058 : 0.075) * W,
+    w = ((twin ? W / 2 : W) - left - right - gap * (cols - 1)) / cols;
+  let top = (twin ? 0.036 : step ? 0.1 : p.line ? 0.175 : 0.085) * W,
+    foot = (twin ? 0.05 : 0.09) * W,
+    h = (H - top - foot - step - gap * (rows - 1)) / rows;
+  // Paper takes what is left of a very long page, so photos keep their shape.
+  const spare = two ? (h - w * 1.62) * rows : 0;
+  if (spare > 0) {
+    h = w * 1.62;
+    top += spare * 0.45;
+    foot += spare * 0.55;
+  }
+  return { left, top, foot, gap, cols, rows, w, h, step, twin: twin && W / 2 };
 }
+/** One sheet: two by two in a wide mount, or a long strip of four. */
 function onSheet(p, W, H, n, i) {
   const two = p.motion === "booth",
     e = STYLES[p.theme].family === "check" ? RING : 0,
@@ -689,9 +702,14 @@ export function layout2(p, W, H, n, i) {
     return {
       w: q.w,
       h: q.h,
-      x: q.m + q.w / 2 + (i % q.cols) * (q.w + q.gap),
-      y: q.m + q.h / 2 + Math.floor(i / q.cols) * (q.h + q.gap),
+      x: q.left + q.w / 2 + (i % q.cols) * (q.w + q.gap),
+      y:
+        q.top +
+        q.h / 2 +
+        Math.floor(i / q.cols) * (q.h + q.gap) +
+        (i % q.cols) * q.step,
       angle: 0,
+      twin: q.twin,
       sheet: { cx: W / 2, cy: H / 2, u: W, e: 0, tall: H / W, full: q },
     };
   }
