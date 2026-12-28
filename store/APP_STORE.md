@@ -8,11 +8,11 @@ App Store Connect에 그대로 붙여 넣는 문구다. 웹 주소는 Cloudflare
 | -------------------- | ------------------------------------- | ----- |
 | 이름                 | Stack - 오늘의 순간을 한 장에         | 20/30 |
 | 부제                 | 사진을 담으면 완성되는 하루 스크랩    | 19/30 |
-| 기본 언어            | 한국어                                |       |
+| 기본 언어            | English (U.S.), 한국어 추가           |       |
 | 카테고리             | 사진 및 비디오 (보조: 라이프 스타일)  |       |
 | 번들 ID              | `app.stack.photos`                    |       |
 | SKU                  | `stack-ios-001`                       |       |
-| 가격 / 지역          | 무료 / 대한민국                       |       |
+| 가격 / 지역          | 무료 / 중국 본토를 뺀 모든 국가       |       |
 | 저작권               | 2027 Yongju Hong                      |       |
 | 개인정보처리방침 URL | https://stack-photo.pages.dev/privacy |       |
 | 지원 URL             | https://stack-photo.pages.dev/support |       |
@@ -70,6 +70,61 @@ App Store Connect에 그대로 붙여 넣는 문구다. 웹 주소는 Cloudflare
 
 사진 접근 권한은 "날짜별로 보기"를 누를 때만 요청하며, 날짜와 앨범별로 사진을 보여 주는 데 사용합니다.
 사진과 작업은 기기 안에서만 처리하며 서버로 전송하지 않습니다. 인앱 결제는 없습니다.
+```
+
+## 영어 (English, U.S.)
+
+앱 화면은 한국어뿐이므로 설명 마지막에 그 사실을 적었다. 앱에 영어가 들어가면 그 줄과 심사 메모를 고친다.
+
+- 이름 (29/30): `Stack - Your Day in One Photo`
+- 부제 (30/30): `Photo collages, ready to share`
+- 키워드 (80/100): `collage,scrapbook,diary,journal,sticker,frame,film,album,memory,photobook,filter`
+
+프로모션 텍스트 (140/170)
+
+```text
+Pick a template, add your photos, and your day comes together on one page. Find photos by date, then dress them up with frames and stickers.
+```
+
+설명
+
+```text
+Put today's photos together on one page.
+
+Pick a template, add your photos, and it's ready. Share it as it is, or decorate it a little more.
+
+■ Templates that do the layout
+Choose a stack, a scattered scrapbook page, a tall four-photo strip or a four-photo grid. Use up to eight photos, depending on the template.
+
+■ Find photos by date
+Move from day to day to find the photos you took. Slide along the graph to skim a whole month, or switch albums.
+
+■ Make it yours
+Change the frame color, background and filter, then add stickers and text. You can also write a short caption for each photo.
+
+■ Share a photo or a video
+Save your page as a picture, or make a short video in which your photos appear one by one.
+
+■ Your photos stay on your iPhone
+No sign-up, no ads, no tracking. Your photos and projects are never sent to our servers.
+
+Please note: the app's menus are currently in Korean.
+```
+
+심사 메모 (한국어 메모 대신 사용)
+
+```text
+No login or account is required. The app's interface is in Korean; the Korean button labels are quoted below.
+All editing features can be reviewed without granting photo access.
+
+How to review
+1. On the intro, tap "건너뛰기" (Skip), then "시작하기" (Start).
+2. On the home screen, tap any template.
+3. Tap "예시 사진으로 둘러보기" (Try with sample photos), then "다음" (Next).
+4. In the editor, tap "다음" (Next) at the top right to share a picture or a video.
+
+Photo library access is requested only when the user taps "날짜별로 보기" (Browse by date), to show photos by date and album.
+Photos and projects are processed on the device only and are not sent to a server. There are no in-app purchases.
 ```
 
 ## 개인정보 답변
