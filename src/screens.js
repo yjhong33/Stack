@@ -603,6 +603,7 @@ const WIRES = {
   booth: 4,
   full: 4,
   tall: 4,
+  step: 4,
   cuts: 4,
   grid: 4,
   cascade: 5,
@@ -710,8 +711,10 @@ function low() {
             FOURS[p.motion] && look2
               ? seg(
                   Object.entries(FOURS)
-                    // The small strip only for pieces already made with it.
-                    .filter(([m]) => m !== "cuts" || p.motion === m)
+                    // The small prints only for pieces that are one already.
+                    .filter(
+                      ([m]) => !["cuts", "booth"].includes(m) || p.motion === m,
+                    )
                     .map(([m, name]) => ["motion:" + m, name, p.motion === m]),
                   "네 컷 모양",
                 ) +
@@ -775,6 +778,25 @@ function low() {
           ),
           btn("new-look", "새 디자인으로 바꾸기", "txt acc"),
         ];
+      if (hasLine(p)) {
+        const mount = p.motion === "booth" && p.theme === "check",
+          papers = ["classic", "cut", "noir"],
+          [a, b] = RATIOS[p.ratio];
+        if (!mount && !papers.includes(p.theme)) papers.unshift(p.theme);
+        return [
+          "종이",
+          thumbs(
+            ["mount", ...papers].map((t) => ({
+              a: "theme:" + t,
+              t: "dress|" + t,
+              w: Math.round((78 * a) / b),
+              h: 78,
+              name: t === "mount" ? "체크 액자" : STYLES[t].name,
+              on: t === "mount" ? mount : p.theme === t && !mount,
+            })),
+          ) + tints(p.tint || ""),
+        ];
+      }
       const bare = !strip && p.items.every((i) => !i.frame),
         list = themesFor(p).map((t) => ({
           a: "theme:" + t,
@@ -875,7 +897,7 @@ function low() {
       if (hasLine(p))
         return [
           "종이 문구",
-          `<input type="text" data-i="caption" data-key="line" aria-label="종이 아래 문구" maxlength="40" value="${esc(p.line || "")}" placeholder="종이 아래에 적을 문구" autocomplete="off" enterkeyhint="done">${fontRow("font", p.font)}`,
+          `<input type="text" data-i="caption" data-key="line" aria-label="종이에 적을 문구" maxlength="40" value="${esc(p.line || "")}" placeholder="종이에 적을 문구 (선택)" autocomplete="off" enterkeyhint="done">${fontRow("font", p.font)}`,
           "",
           "사진 전체",
         ];

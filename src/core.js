@@ -591,21 +591,19 @@ const rnd = (n) => {
 };
 export const RING = 0.07; // the checked border, by the width inside it
 /** Four photos as a photo booth prints them, the page being the paper itself.
-    `tall`: a long strip, printed twice side by side. `full`: two by two with a
-    title above. `step`: two by two with the right column lower, its title in
-    the step. */
+    `tall`: one long strip. `full`: two by two. `step`: two by two with the
+    right column lower. Nothing is written until the person writes it. */
 export function fullPage(p, W, H, n) {
-  const two = n === 4 && p.motion !== "tall",
-    twin = p.motion === "tall",
+  const strip = p.motion === "tall",
+    two = n === 4 && !strip,
     step = two && p.motion === "step" ? 0.105 * W : 0,
     cols = two ? 2 : 1,
     rows = Math.ceil(n / cols),
-    gap = (twin ? 0.014 : 0.016) * W,
-    left = (twin ? 0.032 : 0.075) * W,
-    right = (twin ? 0.058 : 0.075) * W,
-    w = ((twin ? W / 2 : W) - left - right - gap * (cols - 1)) / cols;
-  let top = (twin ? 0.036 : step ? 0.1 : p.line ? 0.175 : 0.085) * W,
-    foot = (twin ? 0.05 : 0.09) * W,
+    gap = 0.016 * W;
+  let left = 0.075 * W,
+    w = (W - 2 * left - gap * (cols - 1)) / cols,
+    top = (strip ? 0.06 : step ? 0.085 : p.line ? 0.175 : 0.085) * W,
+    foot = (strip ? (p.line ? 0.14 : 0.06) : 0.09) * W,
     h = (H - top - foot - step - gap * (rows - 1)) / rows;
   // Paper takes what is left of a very long page, so photos keep their shape.
   const spare = two ? (h - w * 1.62) * rows : 0;
@@ -614,7 +612,12 @@ export function fullPage(p, W, H, n) {
     top += spare * 0.45;
     foot += spare * 0.55;
   }
-  return { left, top, foot, gap, cols, rows, w, h, step, twin: twin && W / 2 };
+  if (strip) {
+    // Close to the shape of a negative, in the middle of the paper.
+    w = clamp(h * 1.75, W * 0.5, W * 0.72);
+    left = (W - w) / 2;
+  }
+  return { left, top, foot, gap, cols, rows, w, h, step, strip };
 }
 /** One sheet: two by two in a wide mount, or a long strip of four. */
 function onSheet(p, W, H, n, i) {
@@ -709,7 +712,6 @@ export function layout2(p, W, H, n, i) {
         Math.floor(i / q.cols) * (q.h + q.gap) +
         (i % q.cols) * q.step,
       angle: 0,
-      twin: q.twin,
       sheet: { cx: W / 2, cy: H / 2, u: W, e: 0, tall: H / W, full: q },
     };
   }
@@ -926,7 +928,8 @@ export function safeProject(p) {
     (p.tint && !HEX.test(p.tint)) ||
     !within(p.tilt, 0, 2) ||
     !within(p.head, 0, 0.3) ||
-    !within(p.max, 1, 24)
+    !within(p.max, 1, 24) ||
+    (p.page !== undefined && !Object.hasOwn(MODES, p.page))
   )
     throw Error("작업 설정이 올바르지 않아요.");
   if (p.look !== undefined && p.look !== 2)

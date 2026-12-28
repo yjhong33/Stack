@@ -18,7 +18,7 @@ import {
 } from "./core.js";
 import { drawScene } from "./render.js";
 import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
-import { TEMPLATES, example } from "./templates.js";
+import { TEMPLATES, dress, example } from "./templates.js";
 import { isSample } from "./media.js";
 import { Spring, Speed, calm } from "./motion.js";
 import { SCENES, END, BEATS, sceneAt, drawStory } from "./story.js";
@@ -255,7 +255,6 @@ function piece(c, W, H, u) {
         y: v.y / u,
         w: v.w / u,
         h: v.h / u,
-        twin: v.twin / u,
       }));
     c.restore();
   }
@@ -554,7 +553,6 @@ function wire(c, motion, n, W, H) {
     c.rotate(g.angle);
     if (q) {
       box(-g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
-      if (g.twin) box(g.twin - g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
     } else {
       paper(g.h);
       const e = g.w * 0.07;
@@ -608,7 +606,12 @@ function mini(c, kind, a, W, H) {
     drawScene(c, sampleOf(p, { ratio: a }), W, H, preview);
   else if (kind === "theme")
     drawScene(c, sampleOf(p, { theme: a }), W, H, preview);
-  else if (kind === "paper")
+  else if (kind === "dress") {
+    const q = structuredClone(sampleOf(p, {}));
+    dress(q, a);
+    q.stickers = [];
+    drawScene(c, q, W, H, preview);
+  } else if (kind === "paper")
     c.drawImage(
       preview.ground({ ...p, pattern: a, motion: "scatter" }, W * 2, H * 2),
       0,
@@ -883,8 +886,7 @@ const point = (e, el) => {
 const cardAt = (lx, ly, skip = -1) => {
   for (const c of [...hits].reverse()) {
     if (c.index === skip) continue;
-    // Either copy of a photo that is printed twice.
-    const ax = lx - c.x - (c.twin && lx > c.twin ? c.twin : 0),
+    const ax = lx - c.x,
       ay = ly - c.y,
       px = ax * Math.cos(c.angle) + ay * Math.sin(c.angle),
       py = -ax * Math.sin(c.angle) + ay * Math.cos(c.angle);

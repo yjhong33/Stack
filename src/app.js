@@ -12,6 +12,7 @@ import {
   hasLine,
   isCut,
   isFull,
+  FOURS,
   light,
   STYLES,
   perScene,
@@ -35,7 +36,7 @@ import {
 import { backupAll, restoreBackup } from "./backup.js";
 import { shareFiles, isNative, buzz } from "./platform.js";
 import { ART } from "./stickers.js";
-import { TEMPLATES, fromTemplate } from "./templates.js";
+import { TEMPLATES, dress, fromTemplate } from "./templates.js";
 import * as native from "./nativeAssets.js";
 import * as stage from "./stage.js";
 import * as pick from "./picker.js";
@@ -471,7 +472,8 @@ async function start(assets, extra = {}) {
     id: crypto.randomUUID(),
     items: createProject(assets).items,
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
-    line: main ? main.replaceAll("-", ".") : own ? "" : "our little days",
+    // Four photos start as paper and photos only; a line is the person's own.
+    line: "",
     ...(own ? {} : { sample: true }),
     ...(own || (S.draft && isFull(S.draft)) ? {} : { font: "caveat" }),
     createdAt: Date.now(),
@@ -1128,7 +1130,11 @@ const actions = {
   "remove-photo": (v) => app.removePhoto(v ? Number(v) : S.focus),
   motion: (v) => {
     S.scene = 0;
-    app.edit((p) => (p.motion = v));
+    app.edit((p) => {
+      if (p.motion === "booth" && p.theme === "check" && FOURS[v])
+        dress(p, v === "step" ? "cut" : "classic");
+      p.motion = v;
+    });
   },
   tilt: (v) => app.edit((p) => (p.tilt = [0.25, 1, 2][v])),
   pattern: (v) => app.edit((p) => (p.pattern = v)),
@@ -1153,6 +1159,7 @@ const actions = {
   shuffle: () => app.edit((p) => p.seed++),
   theme: (v) =>
     app.edit((p) => {
+      if (hasLine(p)) return dress(p, v);
       p.theme = v;
       if (!isLook2(p)) return;
       // The paper is taken as it is pictured: in its own colour, around photos.

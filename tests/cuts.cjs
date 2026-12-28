@@ -34,21 +34,28 @@ const fs = require("node:fs"),
   await tap("shape:one");
   assert.deepEqual(await shown(), ["필름 카드"]);
   await tap("shape:four");
-  assert.deepEqual(await shown(), [
-    "세로 네 컷",
-    "블랙 네 컷",
-    "네모 네 컷",
-    "체크 액자",
-  ]);
-  await t.template("booth");
+  assert.deepEqual(await shown(), ["세로 네 컷", "블랙 네 컷"]);
+  await t.template("tall");
   await t.add(await photos(page, Array(4).fill("2026:12:24 09:12:00")));
   let p = await t.saved(
-    (p) => p.motion === "booth" && p.theme === "check",
-    "mount",
+    (p) => p.motion === "tall" && p.theme === "classic",
+    "one long strip",
   );
+  assert.equal(p.stickers.length, 0);
+  // The small checked print is the first of its papers.
+  await t.style("theme");
+  await tap("theme:mount");
+  await t.saved((p) => p.motion === "booth" && p.theme === "check", "mount");
+  await tap("theme:cut");
+  p = await t.saved((p) => p.theme === "cut" && p.motion === "tall", "back");
+  assert.equal(p.stickers.length, 0);
+  await tap("theme:mount");
+  p = await t.saved((p) => p.motion === "booth", "mount again");
+  await tap("shut");
+  await page.waitForSelector(".sheet.low", { state: "detached" });
   assert.equal(p.pattern, "photo");
   assert.equal(p.stickers.length, 2);
-  assert.equal(p.line, "2026.12.24");
+  assert.ok(!p.line, "no writing until it is written");
   await page.waitForTimeout(600);
   assert.ok((await colour(0.4, 0.4)) < 60, "photos are black and white");
 
@@ -109,20 +116,17 @@ const fs = require("node:fs"),
     page
       .locator(`.sheet [data-a^="${pre}:"]`)
       .evaluateAll((l) => l.map((e) => e.dataset.a.split(":")[1]));
-  // Photo booth prints: the page is the paper, with the date as its title.
+  // Photo booth prints: the page is the paper, with nothing written on it.
   await tap("back");
   await page.waitForSelector(".home");
-  await t.template("full");
+  await t.template("tall");
   await t.add(await photos(page, Array(4).fill("2026:12:25 09:12:00")));
-  p = await t.saved(
-    (p) => p.motion === "full" && p.line === "2026.12.25",
-    "title",
-  );
+  p = await t.saved((p) => p.motion === "tall" && !p.line, "title");
   assert.equal(p.items.length, 4);
   await page.waitForTimeout(700);
   await t.style("ratio");
   await tap("ratio:1:1");
-  await t.saved((p) => p.motion === "full" && p.ratio === "1:1", "square");
+  await t.saved((p) => p.motion === "tall" && p.ratio === "1:1", "square");
   await tap("tab:layout");
   assert.deepEqual(await names("motion"), [
     "stack",
@@ -132,22 +136,13 @@ const fs = require("node:fs"),
     "tall",
     "full",
     "step",
-    "booth",
   ]);
+  await tap("motion:full");
+  await t.saved((p) => p.motion === "full", "two by two");
   await tap("motion:tall");
   await t.saved((p) => p.motion === "tall", "long strips");
-  // A photo in the second copy of the strip opens the same photo.
-  await tap("shut");
-  await page.waitForSelector(".sheet.low", { state: "detached" });
-  await page.waitForTimeout(500);
-  const b2 = await canvas.boundingBox();
-  await page.touchscreen.tap(b2.x + b2.width * 0.7, b2.y + b2.height * 0.44);
-  await page.waitForSelector('[data-a="whole"]');
-  await tap("whole");
-  await page.waitForTimeout(700);
-  await t.style("layout");
-  await tap("motion:booth");
-  await t.saved((p) => p.motion === "booth", "smaller variant");
+  await tap("motion:step");
+  await t.saved((p) => p.motion === "step", "stepped");
   await tap("undo");
   await t.saved((p) => p.motion === "tall", "undone");
   await tap("shut");

@@ -137,10 +137,8 @@ async function open(options = {}) {
       "shape:" +
         ({
           single: "one",
-          full: "four",
           tall: "four",
           step: "four",
-          booth: "four",
         }[id] || "many"),
     );
     chosen = Number(

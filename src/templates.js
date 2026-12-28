@@ -63,22 +63,6 @@ export const TEMPLATES = [
     },
   },
   {
-    id: "booth",
-    from: 1,
-    name: "체크 액자",
-    line: "체크 액자에 담는 흑백 네 컷",
-    max: 4,
-    set: {
-      motion: "booth",
-      theme: "check",
-      pattern: "photo",
-      stickers: [
-        scrap("heart", "오늘", 0.2, 0.17, 0.075, -0.16),
-        scrap("note", "많이 웃은 하루", 0.69, 0.855, 0.05, -0.09),
-      ],
-    },
-  },
-  {
     id: "step",
     from: 4,
     name: "블랙 네 컷",
@@ -88,23 +72,7 @@ export const TEMPLATES = [
       motion: "step",
       theme: "cut",
       font: "serif",
-      ratio: "4:5",
       background: "#d9b9bf",
-      pattern: "sun",
-    },
-  },
-  {
-    id: "full",
-    from: 0,
-    name: "네모 네 컷",
-    line: "제목 아래 큰 직사각형 네 장",
-    max: 4,
-    // The ground shows once a smaller variant is chosen.
-    set: {
-      motion: "full",
-      font: "serif",
-      ratio: "4:5",
-      background: "#a3bdd1",
       pattern: "sun",
     },
   },
@@ -112,20 +80,47 @@ export const TEMPLATES = [
     id: "tall",
     from: 1,
     name: "세로 네 컷",
-    line: "사진 네 장이 이어진 긴 띠가 두 줄",
+    line: "사진 네 장이 한 줄로 이어진 긴 띠",
     max: 4,
     set: {
       motion: "tall",
-      font: "clean",
+      font: "serif",
       background: "#a3bdd1",
       pattern: "sun",
     },
   },
 ];
+/** The checked mount: a small print laid on the first photo, out of focus. */
+const SCRAPS = [
+  scrap("heart", "오늘", 0.2, 0.17, 0.075, -0.16),
+  scrap("note", "많이 웃은 하루", 0.69, 0.855, 0.05, -0.09),
+];
+/** Puts four photos on another paper. "mount" makes the page a small checked
+    print; any other paper brings back the page it was before. */
+export function dress(p, paper) {
+  delete p.tint;
+  if (paper === "mount") {
+    if (p.motion !== "booth") p.page = p.motion;
+    p.motion = "booth";
+    p.theme = "check";
+    p.pattern = "photo";
+    p.background = "";
+    if (!p.stickers.length) p.stickers = structuredClone(SCRAPS);
+    return;
+  }
+  p.theme = paper;
+  if (p.motion !== "booth") return;
+  p.motion = p.page || "tall";
+  delete p.page;
+  // The scraps belong to the mount, unless something else was written there.
+  p.stickers = p.stickers.filter(
+    (s) => !SCRAPS.some((q) => q.id === s.id && q.text === s.text),
+  );
+}
 /** What the first screen asks: how the result is built, then only what fits. */
 export const SHAPES = {
   many: ["여러 컷", "3~8장", "stack|3", [3, 0, 1]],
-  four: ["네 컷", "4장", "tall|4", [7, 6, 5, 4]],
+  four: ["네 컷", "4장", "tall|4", [5, 4]],
   one: ["한 컷", "1장", "stack|1", [2]],
 };
 export const templateOf = (id) =>
@@ -147,7 +142,6 @@ export function example(id, photos) {
     ),
     p = fromTemplate(id, list);
   if (!isFull(p)) p.font = "caveat";
-  p.line = "our little days";
   p.items.forEach((item, i) => {
     // The large photo of a magazine page has others lying on its caption.
     item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";
