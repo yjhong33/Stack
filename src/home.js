@@ -1,12 +1,10 @@
 import { S } from "./state.js";
-import { RATIOS } from "./core.js";
 import { TEMPLATES } from "./templates.js";
 import { calm } from "./motion.js";
 import * as stage from "./stage.js";
 
-/* The first screen: what was made lately, and a feed of templates. The
-   templates in view play one after another, so the feed feels alive. */
-export const shapeOf = (t) => RATIOS[t.set.ratio || "9:16"].join("/");
+/* The first screen: the shape of the result, and its two templates, which
+   play one after another. */
 let timer = 0,
   turn = 0;
 export function opened() {

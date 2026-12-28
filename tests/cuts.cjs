@@ -30,11 +30,38 @@ const fs = require("node:fs"),
   // The first question narrows the templates down.
   const shown = () =>
     page.locator(".tpl b").evaluateAll((l) => l.map((e) => e.textContent));
-  assert.deepEqual(await shown(), ["스택", "매거진", "스크랩"]);
-  await tap("shape:one");
-  assert.deepEqual(await shown(), ["필름 카드"]);
+  assert.deepEqual(await shown(), ["스택", "스크랩"]);
+  const same = async () => {
+    const l = await page.locator(".tpl canvas").evaluateAll((l) =>
+      l.map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.top, r.height, r.bottom].map(Math.round).join();
+      }),
+    );
+    assert.equal(new Set(l).size, 1, "both at one height: " + l);
+    const [over, low, tabs] = await page.evaluate(() => {
+      const f = document.querySelector(".feed");
+      return [
+        f.scrollHeight - f.clientHeight,
+        document.querySelector(".tpl small").getBoundingClientRect().bottom,
+        document.querySelector(".tabs").getBoundingClientRect().top,
+      ];
+    });
+    assert.ok(over <= 0 && low < tabs, "no scrolling on the first screen");
+  };
+  for (const [width, height] of [
+    [320, 568],
+    [844, 390],
+    [375, 667],
+    [393, 852],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    await same();
+  }
   await tap("shape:four");
-  assert.deepEqual(await shown(), ["세로 네 컷", "블랙 네 컷"]);
+  assert.deepEqual(await shown(), ["세로 네 컷", "네모 네 컷"]);
+  await same();
   await t.template("tall");
   await t.add(await photos(page, Array(4).fill("2026:12:24 09:12:00")));
   let p = await t.saved(
@@ -94,6 +121,23 @@ const fs = require("node:fs"),
   await t.saved((p) => p.pattern === "none", "no background");
   await page.waitForTimeout(500);
   await page.screenshot({ path: "review/ground-none.png" });
+  // Nothing around the print: it reaches the corners and stands straight.
+  const { pageOf, perScene, place } = await import("../src/core.js");
+  p = (await t.stored())[0];
+  for (const motion of ["booth", "tall", "scatter", "stack", "cover", "wall"]) {
+    const q = { ...p, motion, ratio: "1:1", head: 0.2 },
+      [W, H] = pageOf(q);
+    assert.ok(W * H < 2.1e6 && W <= 1080, motion + " can be a video");
+    const n = Math.min(4, perScene(q));
+    for (let i = 0; i < n; i++) {
+      const g = place(q, W, H, n, i);
+      assert.equal(g.angle, 0, motion);
+      assert.ok(g.x - g.w / 2 > -1 && g.x + g.w / 2 < W + 1, motion);
+    }
+    const g = place(q, W, H, n, 0);
+    if (motion === "scatter" || motion === "stack")
+      assert.ok(Math.abs(g.x - g.w / 2) < 1, motion + " starts at the edge");
+  }
   await tap("ground:color");
   await t.saved((p) => !["none", "photo"].includes(p.pattern), "and back");
   await tap("ground:photo");
@@ -111,11 +155,11 @@ const fs = require("node:fs"),
 
   // The black film print, from the layouts, keeps photos and writing.
   await t.style("layout");
-  await tap("motion:step");
+  await tap("motion:full");
   await tap("tab:theme");
   await tap("theme:cut");
   await tap("shut");
-  p = await t.saved((p) => p.motion === "step" && p.theme === "cut", "film");
+  p = await t.saved((p) => p.motion === "full" && p.theme === "cut", "film");
   assert.equal(p.items.length, 4);
   assert.equal(p.line, "우리의 네 컷");
   await page.waitForTimeout(500);
@@ -151,18 +195,16 @@ const fs = require("node:fs"),
   assert.deepEqual(await names("motion"), [
     "stack",
     "scatter",
-    "cover",
     "full",
     "tall",
     "full",
-    "step",
   ]);
   await tap("motion:full");
   await t.saved((p) => p.motion === "full", "two by two");
   await tap("motion:tall");
   await t.saved((p) => p.motion === "tall", "long strips");
-  await tap("motion:step");
-  await t.saved((p) => p.motion === "step", "stepped");
+  await tap("motion:full");
+  await t.saved((p) => p.motion === "full", "large again");
   await tap("undo");
   await t.saved((p) => p.motion === "tall", "undone");
   await tap("shut");

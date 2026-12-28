@@ -1,4 +1,5 @@
 import { S, app } from "./state.js";
+import { isFull } from "./core.js";
 import * as store from "./storage.js";
 
 /* Short tips, shown once per screen beside the thing they talk about. They can
@@ -13,38 +14,42 @@ export const TOURS = {
       "어울리는 템플릿만 아래에 보여드려요",
     ],
   ],
+  album: [
+    [
+      ".album-btn",
+      "tap",
+      "먼저 앨범을 골라 보세요",
+      "원하는 앨범의 사진만 날짜별로 모아 보여드려요",
+    ],
+  ],
   pick: [
     [
-      ".flip",
-      "side",
-      "옆으로 밀어 날짜를 바꿔요",
-      "아래 그래프를 밀면 더 빨리 넘어가요",
-    ],
-    [
-      ".flip",
-      "up",
-      "사진을 위로 밀면 추가돼요",
-      "날짜를 누르면 그날 사진이 펼쳐져요. 길게 누르면 크게 볼 수 있어요",
+      ".roll",
+      "tap",
+      "사진을 누르면 담겨요",
+      "옆으로 밀거나 화살표를 누르면 날짜가 바뀌어요",
     ],
     [
       ".dock",
       "tap",
-      "추가한 사진을 누르면 빠져요",
+      "담은 사진을 누르면 빠져요",
       "언제든 다른 사진으로 바꿀 수 있어요",
+    ],
+  ],
+  ground: [
+    [
+      ".stage",
+      "tap edge",
+      "배경을 누르면 색이 바뀌어요",
+      "누를 때마다 다른 색을 보여드려요. ‘배경’에서 없애거나 내 사진을 깔 수도 있어요",
     ],
   ],
   edit: [
     [
       ".stage",
       "tap",
-      "사진을 눌러 하나씩 편집해요",
-      "옆으로 밀면 다음 사진, 아래로 밀면 닫혀요",
-    ],
-    [
-      ".stage",
-      "tap edge",
-      "배경을 누르면 색이 바뀌어요",
-      "누를 때마다 다른 색을 보여드려요",
+      "사진을 눌러 크게 편집해요",
+      "끌어서 위치를, 두 손가락으로 크기를 맞춰요",
     ],
     [
       ".stage",
@@ -65,7 +70,7 @@ export const LESSONS = [
   [
     "템플릿을 골라요",
     [
-      "여러 컷, 네 컷, 한 컷 중에 모양을 골라요",
+      "여러 컷과 네 컷 중에 골라요",
       "아래에 나온 템플릿을 누르면 시작돼요",
       "편집할 때 언제든 바꿀 수 있어요",
     ],
@@ -73,15 +78,15 @@ export const LESSONS = [
   [
     "사진을 담아요",
     [
-      "옆으로 밀어 날짜를 바꾸고, 위로 밀어 담아요",
-      "아래 그래프를 문지르면 날짜가 빨리 넘어가요",
-      "맨 위 제목을 누르면 앨범을 바꿀 수 있어요",
+      "맨 위 제목을 눌러 앨범을 골라요",
+      "사진을 누르면 담겨요",
+      "넘겨보기에서는 한 장씩 밀면서 볼 수 있어요",
     ],
   ],
   [
     "취향대로 꾸며요",
     [
-      "사진을 누르면 그 사진만 크게 편집해요",
+      "사진을 누르고 끌거나 벌려서 맞춰요",
       "배경을 누르면 색이 바뀌어요",
       "사진을 길게 누르면 옮기거나 지울 수 있어요",
     ],
@@ -95,19 +100,40 @@ export const LESSONS = [
     ],
   ],
 ];
+// A new key when the tips change, so that they are shown once more.
+const KEY = "tour2-";
+/** Only tips whose subject is on the screen. */
+const tips = (id) =>
+  TOURS[id].filter(
+    ([to, move]) =>
+      document.querySelector("#app " + to) &&
+      !(move === "tap edge" && S.p && isFull(S.p)),
+  );
 export async function begin(id) {
-  if (S.tour || (await store.getSetting("tour-" + id))) return;
-  if (S.sheet || S.busy) return;
-  S.tour = { id, step: 0 };
+  // Example photos have no albums, and four large photos no background: those
+  // tips wait for a piece that has them.
+  const ids = [],
+    list = [];
+  for (const one of { pick: ["album", "pick"], edit: ["ground", "edit"] }[
+    id
+  ] || [id]) {
+    if (await store.getSetting(KEY + one)) continue;
+    const found = tips(one);
+    if (found.length) ids.push(one);
+    list.push(...found);
+  }
+  if (!list.length || S.tour || S.sheet || S.busy) return;
+  S.tour = { id, ids, step: 0, list };
+  document.querySelector("#toast")?.classList.remove("show");
   app.render();
   document.querySelector("#app .tour h2")?.focus({ preventScroll: true });
 }
-const seen = (id) => store.setSetting("tour-" + id, true).catch(() => {});
+const seen = (id) => store.setSetting(KEY + id, true).catch(() => {});
 export function next() {
-  const { id, step } = S.tour;
-  if (step + 1 < TOURS[id].length) S.tour = { id, step: step + 1 };
+  const { ids, step, list } = S.tour;
+  if (step + 1 < list.length) S.tour = { ...S.tour, step: step + 1 };
   else {
-    seen(id);
+    ids.forEach(seen);
     S.tour = null;
   }
   app.render();
@@ -120,8 +146,7 @@ export function skip() {
 }
 export function view() {
   if (!S.tour) return "";
-  const { id, step } = S.tour,
-    list = TOURS[id],
+  const { id, step, list } = S.tour,
     [, move, title, text] = list[step];
   return `<div class="tour" data-key="tour" role="dialog" aria-modal="true" aria-label="사용법"><div class="spot" data-live="1"><i class="hand ${move}" data-key="${id}${step}"></i></div><div class="tip glass" data-live="1">${list.length > 1 ? `<p class="count">${step + 1} / ${list.length}</p>` : ""}<h2 tabindex="-1">${title}</h2><p>${text}</p><div><button type="button" class="txt" data-a="tour-skip">건너뛰기</button><button type="button" class="pri" data-a="tour-next">${step + 1 < list.length ? "다음" : "시작하기"}</button></div></div></div>`;
 }
@@ -131,7 +156,7 @@ export function place() {
   const root = document.querySelector("#app"),
     spot = root.querySelector(".spot"),
     tip = root.querySelector(".tip"),
-    to = root.querySelector(TOURS[S.tour.id][S.tour.step][0]);
+    to = root.querySelector(S.tour.list[S.tour.step][0]);
   if (!spot || !to) return;
   const r = to.getBoundingClientRect(),
     H = root.clientHeight,

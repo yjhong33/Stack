@@ -10,6 +10,8 @@ import {
   TINTS,
   THEMES,
   RATIOS,
+  pageOf,
+  isTrim,
   timeline,
   isLook2,
   isCut,
@@ -24,7 +26,6 @@ import { icon, inkDrop, themeCard } from "./icons.js";
 import { FONTS } from "./fonts.js";
 import { ART, SHELVES, TEXT_STYLES, stickerName } from "./stickers.js";
 import { TEMPLATES, SHAPES } from "./templates.js";
-import { shapeOf } from "./home.js";
 import { selected, themesFor } from "./stage.js";
 import { isNative } from "./platform.js";
 import * as pick from "./picker.js";
@@ -79,7 +80,7 @@ function when(t) {
       ? "어제"
       : `${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
-const r = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
+const r = (p) => pageOf(p)[0] / pageOf(p)[1];
 
 function progress() {
   const n = Math.round((S.busy.progress || 0) * 100),
@@ -119,37 +120,15 @@ export const today = (d = new Date()) =>
   `${d.getMonth() + 1}월 ${d.getDate()}일 ${"일월화수목금토"[d.getDay()]}요일`;
 function home() {
   const card = (n) => {
-      const q = TEMPLATES[n];
-      return btn(
-        "use:" + n,
-        `<canvas data-t="tpl|${q.id}" style="aspect-ratio:${shapeOf(q)}" aria-hidden="true"></canvas><span><b>${q.name}</b>${q.max === 4 ? "" : `<small>${q.max}장</small>`}</span>`,
-        "tpl",
-        `data-n="${n}" data-key="t${q.id}" aria-label="${q.name}, ${q.line}. 이 템플릿으로 만들기"`,
-      );
-    },
-    last = S.projects.slice(0, 8),
-    list = SHAPES[S.shape][3],
-    // Side by side in reading order, so the first stays top left.
-    cols =
-      S.size.w >= 560
-        ? list.map((n) => [n])
-        : list.length > 1
-          ? [0, 1].map((k) => list.filter((_, i) => i % 2 === k))
-          : [list];
-  return `<section class="page home">${top('<span class="word">Stack</span>', ib("help", "help", "사용법 보기"))}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
-    last.length
-      ? `<h2>최근 작업</h2><div class="recent">${last
-          .map((p) =>
-            btn(
-              "open:" + p.id,
-              `${p.thumbnail ? `<img src="${S.url(p.thumbnail)}" alt="" draggable="false">` : '<span class="blank"></span>'}<span><b>${esc(p.title)}</b><small>${p.items.length}장 · ${when(p.updatedAt)}</small></span>${icon("next", 18)}`,
-              "",
-              `data-key="r${p.id}" aria-label="${esc(p.title)} 이어서 편집"`,
-            ),
-          )
-          .join("")}</div>`
-      : ""
-  }<h2>어떤 모양으로 만들까요?</h2><div class="shapes" role="group" aria-label="모양">${Object.entries(
+    const q = TEMPLATES[n];
+    return btn(
+      "use:" + n,
+      `<span class="frame"><canvas data-t="tpl|${q.id}" aria-hidden="true"></canvas></span><b>${q.name}</b><small>${q.line}</small>`,
+      "tpl",
+      `data-n="${n}" data-key="t${q.id}" aria-label="${q.name}, ${q.line}. 이 템플릿으로 만들기"`,
+    );
+  };
+  return `<section class="page home">${top('<span class="word">Stack</span>', ib("help", "help", "사용법 보기"))}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div><h2>어떤 모양으로 만들까요?</h2><div class="shapes" role="group" aria-label="모양">${Object.entries(
     SHAPES,
   )
     .map(([id, [name, count, wire]]) =>
@@ -162,7 +141,7 @@ function home() {
     )
     .join(
       "",
-    )}</div><div class="cols ${S.shape}" data-key="s-${S.shape}">${cols.map((c) => `<div>${c.map(card).join("")}</div>`).join("")}</div></div>${tabs("home")}</section>`;
+    )}</div><div class="pairs" data-key="s-${S.shape}">${SHAPES[S.shape][3].map(card).join("")}</div></div>${tabs("home")}</section>`;
 }
 const img = (id) => {
   const src = pick.thumb(id);
@@ -381,8 +360,8 @@ function browse() {
     k.days.length
       ? `<div class="mode">${seg(
           [
-            ["view:flip", icon("flip", 20) + "넘겨보기", k.view === "flip"],
             ["view:grid", icon("grid", 20) + "모아보기", k.view === "grid"],
+            ["view:flip", icon("flip", 20) + "넘겨보기", k.view === "flip"],
           ],
           "사진 보는 방식",
         )}${few}</div>`
@@ -408,7 +387,7 @@ const th = (n, on, label, action) =>
     `data-key="i${S.p.items[n].id}" aria-label="${label}" ${on ? 'aria-current="true"' : ""}`,
   );
 const groundOf = (p) =>
-  (p.pattern === "none" && "#ffffff") ||
+  (isTrim(p) && (p.tint || STYLES[p.theme].card)) ||
   p.background ||
   (isLook2(p) ? STYLES[p.theme].bg : THEMES[p.theme].paper);
 const swatch = (a, color, name, on) =>
@@ -477,7 +456,6 @@ function edit() {
       tool("frame", "종이") +
       tool("look", "필터") +
       tool("sticker", "스티커") +
-      tool("adjust", "조정", "tune") +
       tool("trash", "삭제", "trash", "remove-photo", off(p.items.length < 2))
     : btn(
         "style",
@@ -512,31 +490,35 @@ function edit() {
             )
             .join("")
         : `<span>${sel.assetId ? "내 스티커" : stickerName(sel.kind)}</span>`
-    }${sel.kind === "text" ? ib("sheet:words", "text", "텍스트 편집") : ""}${ib("sheet:adjust", "tune", "크기와 위치 조절")}${ib("sticker-remove", "trash", "삭제")}</div>`;
+    }${sel.kind === "text" ? ib("sheet:words", "text", "텍스트 편집") : ""}${ib("sheet:adjust", "tune", "크기와 기울기 조절")}${ib("sticker-remove", "trash", "삭제")}</div>`;
   } else if (foc)
     row = `<div class="strip" role="group" aria-label="사진 바로 가기">${p.items.map((_, i) => th(i, i === S.focus, `${i + 1}번째 사진`, "card:" + i)).join("")}</div>`;
   const over = S.lifting
     ? `<div class="bin glass ${S.binning ? "on" : ""}" data-key="bin">${icon("trash", 22)}<span>${S.binning ? "놓으면 삭제돼요" : "여기로 끌어 삭제"}</span></div>`
-    : foc || S.sheet || S.playing || sel
-      ? ""
-      : S.tones
-        ? tones()
-        : (p.items.length < max
-            ? btn(
-                "add-photos",
-                icon("plus", 20) + `<span>${p.items.length}/${max}</span>`,
-                "float add glass",
-                `data-key="add" aria-label="사진 추가, 지금 ${p.items.length}장, ${max}장까지"`,
-              )
-            : "") +
-          (n > 1
-            ? btn(
-                "next-scene",
-                `<span>${S.scene + 1} / ${n}</span>` + icon("next", 18),
-                "float scene glass",
-                'data-key="scene" aria-label="다음 장면 보기"',
-              )
-            : "");
+    : foc && !S.sheet && !sel
+      ? moved(p.items[S.focus])
+        ? btn("crop-reset", "처음 위치로", "how glass", 'data-key="how"')
+        : '<p class="how glass" data-key="how">끌어서 위치, 두 손가락으로 크기</p>'
+      : foc || S.sheet || S.playing || sel
+        ? ""
+        : S.tones
+          ? tones()
+          : (p.items.length < max
+              ? btn(
+                  "add-photos",
+                  icon("plus", 20) + `<span>${p.items.length}/${max}</span>`,
+                  "float add glass",
+                  `data-key="add" aria-label="사진 추가, 지금 ${p.items.length}장, ${max}장까지"`,
+                )
+              : "") +
+            (n > 1
+              ? btn(
+                  "next-scene",
+                  `<span>${S.scene + 1} / ${n}</span>` + icon("next", 18),
+                  "float scene glass",
+                  'data-key="scene" aria-label="다음 장면 보기"',
+                )
+              : "");
   const label = foc
     ? `${S.focus + 1}번째 사진 편집. 화살표로 옮기고 더하기, 빼기로 확대해요`
     : `완성본 미리보기, 사진 ${p.items.length}장. 엔터를 누르면 사진이 크게 열려요`;
@@ -548,6 +530,7 @@ function edit() {
         : ""
   }${foc ? btn("whole", "완료", "done glass") : btn("play", icon(S.playing ? "pause" : "play", 18) + `<span>${S.playing ? "멈춤" : "미리보기"}</span>`, "watch glass") + btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${foc || !sel ? "" : `<div class="picked">${row}</div>`}${foc ? row : ""}${sel && !foc ? "" : `<div class="tools glass" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div>`}</div></section>`;
 }
+const moved = ({ crop }) => crop.zoom !== 1 || !!crop.x || !!crop.y;
 function library() {
   const items = S.projects
     .map(
@@ -576,7 +559,7 @@ function settings() {
       denied: "꺼짐",
       prompt: "아직 묻지 않음",
     }[S.access] || "";
-  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("help", "help", "사용법 보기")}${row("replay", "film", "소개 영상 다시 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
+  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("help", "help", "사용법 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
 }
 /** The guide: what to do, played above and told below. */
 function help() {
@@ -716,7 +699,7 @@ function low() {
                   Object.entries(FOURS)
                     // The small prints only for pieces that are one already.
                     .filter(
-                      ([m]) => !["cuts", "booth"].includes(m) || p.motion === m,
+                      ([m]) => ["tall", "full"].includes(m) || p.motion === m,
                     )
                     .map(([m, name]) => ["motion:" + m, name, p.motion === m]),
                   "네 컷 모양",
@@ -748,6 +731,11 @@ function low() {
       ];
     }
     case "ratio":
+      if (isTrim(p))
+        return [
+          "비율",
+          `<p class="note gap">배경이 없어서 사진 크기에 맞춰 저장돼요</p>${btn("ground:color", "배경 켜고 비율 고르기", "txt acc")}`,
+        ];
       return [
         "비율",
         thumbs(
@@ -842,7 +830,7 @@ function low() {
       if (kind === "none")
         return [
           "배경",
-          `${kinds}<p class="note gap">무늬 없이 하얀 바탕에 사진만 남겨요</p>`,
+          `${kinds}<p class="note gap">배경 없이 반듯한 사진만 저장돼요</p>`,
         ];
       if (kind === "photo") {
         const back = backOf(p),
@@ -995,33 +983,20 @@ function low() {
           : "",
         foc ? "이 사진만" : "사진 전체",
       ];
-    case "adjust": {
-      const arrows = iconRow([
-        ["nudge:-1,0", "back", "왼쪽으로"],
-        ["nudge:0,-1", "up", "위로"],
-        ["nudge:0,1", "down", "아래로"],
-        ["nudge:1,0", "next", "오른쪽으로"],
-      ]);
+    case "adjust":
+      // Moving is done with the finger, on the piece itself.
       return sel
         ? [
-            "크기와 위치",
+            "크기와 기울기",
             iconRow([
               ["scale:0.9", "minus", "작게"],
               ["scale:1.1", "plus", "크게"],
               ["turn:-0.2", "left", "왼쪽으로 돌리기"],
               ["turn:0.2", "right", "오른쪽으로 돌리기"],
-            ]) + arrows,
+            ]),
             btn("sticker-remove", "삭제", "txt red"),
           ]
-        : [
-            "사진 조정",
-            iconRow([
-              ["scale:0.9", "minus", "축소"],
-              ["scale:1.1", "plus", "확대"],
-            ]) + arrows,
-            btn("crop-reset", "초기화", "txt acc"),
-          ];
-    }
+        : null;
   }
   return null;
 }
@@ -1041,7 +1016,7 @@ function output() {
       ? "완성됐어요"
       : "만드는 중";
   // The preview stays under the video, which shows once it really plays.
-  const loop = `<canvas data-t="loop" data-key="loop" style="aspect-ratio:${r(S.p)}" ${ready ? 'aria-hidden="true"' : 'role="img" aria-label="미리보기"'}></canvas>`;
+  const loop = `<canvas data-t="loop" data-key="loop" ${ready ? 'aria-hidden="true"' : 'role="img" aria-label="미리보기"'}></canvas>`;
   const view = ready
     ? video
       ? `${loop}<video data-key="v${o.files[0].url}" class="${o.playing ? "on" : ""}" src="${o.files[0].url}" autoplay muted loop playsinline preload="auto" aria-label="${label}"></video>`
@@ -1093,7 +1068,7 @@ function output() {
       ["kind:image", icon("picture", 20) + "사진", !video],
     ],
     "저장 형식",
-  )}<div class="out-view">${view}</div>${foot}`;
+  )}<div class="out-view" style="--r:${r(S.p)}">${view}</div>${foot}`;
 }
 function modal() {
   if (S.sheet === "out") return output();

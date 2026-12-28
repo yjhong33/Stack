@@ -91,6 +91,8 @@ const { open, photos, assert } = require("./helpers.cjs");
   assert.equal(await page.locator(".tour").count(), 0);
 
   // A chosen photo travels from its card into the template.
+  // Chosen from the pages of single days.
+  await tap("view:flip");
   await tap("unfold");
   await page.waitForTimeout(500);
   await page.locator(".arc[data-p]").click();

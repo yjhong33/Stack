@@ -9,7 +9,7 @@ const { open, photos } = require("./helpers.cjs");
     { page, tap } = t;
   await t.begin();
   await t.template("tall");
-  await tap("use:5");
+  await tap("use:2");
   await tap("sample");
   await page.waitForTimeout(1500);
   await tap("finish");

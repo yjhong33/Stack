@@ -23,33 +23,6 @@ export const TEMPLATES = [
     set: { motion: "scatter", background: "#a3bdd1", pattern: "sun" },
   },
   {
-    id: "cover",
-    from: 1,
-    name: "매거진",
-    line: "큰 사진 1장과 작은 사진 2장",
-    max: 3,
-    set: {
-      motion: "cover",
-      seed: 1,
-      ratio: "4:5",
-      background: "#5c2230",
-      pattern: "sun",
-    },
-  },
-  {
-    id: "single",
-    from: 2,
-    name: "필름 카드",
-    line: "한 장만 담아도 충분해요",
-    max: 1,
-    set: {
-      motion: "stack",
-      ratio: "1:1",
-      background: "#e3c98f",
-      pattern: "sun",
-    },
-  },
-  {
     id: "stack",
     from: 3,
     name: "스택",
@@ -57,22 +30,7 @@ export const TEMPLATES = [
     max: 8,
     set: {
       motion: "stack",
-      ratio: "4:5",
       background: "#d3a3a4",
-      pattern: "sun",
-    },
-  },
-  {
-    id: "black",
-    from: 4,
-    name: "블랙 네 컷",
-    line: "검은 띠에 이어진 흑백 사진 네 장",
-    max: 4,
-    set: {
-      motion: "tall",
-      theme: "noir",
-      font: "serif",
-      background: "#d9b9bf",
       pattern: "sun",
     },
   },
@@ -80,10 +38,24 @@ export const TEMPLATES = [
     id: "tall",
     from: 1,
     name: "세로 네 컷",
-    line: "하얀 띠에 이어진 사진 네 장",
+    line: "긴 띠에 이어진 네 장",
     max: 4,
     set: {
       motion: "tall",
+      tint: "#fffdf8",
+      font: "serif",
+      background: "#a3bdd1",
+      pattern: "sun",
+    },
+  },
+  {
+    id: "full",
+    from: 0,
+    name: "네모 네 컷",
+    line: "큰 사진 네 장이 한 장에",
+    max: 4,
+    set: {
+      motion: "full",
       tint: "#fffdf8",
       font: "serif",
       background: "#a3bdd1",
@@ -127,9 +99,8 @@ export function dress(p, paper) {
 }
 /** What the first screen asks: how the result is built, then only what fits. */
 export const SHAPES = {
-  many: ["여러 컷", "3~8장", "stack|3", [3, 0, 1]],
-  four: ["네 컷", "4장", "tall|4", [5, 4]],
-  one: ["한 컷", "1장", "stack|1", [2]],
+  many: ["여러 컷", "3~8장", "stack|3", [1, 0]],
+  four: ["네 컷", "4장", "tall|4", [2, 3]],
 };
 export const templateOf = (id) =>
   TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];

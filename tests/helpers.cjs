@@ -133,14 +133,7 @@ async function open(options = {}) {
   /** The template the next steps start from, by its place on the first screen. */
   let chosen = 0;
   const template = async (id) => {
-    await tap(
-      "shape:" +
-        ({
-          single: "one",
-          tall: "four",
-          black: "four",
-        }[id] || "many"),
-    );
+    await tap("shape:" + (["tall", "full"].includes(id) ? "four" : "many"));
     chosen = Number(
       await page.locator(`.tpl[data-key="t${id}"]`).getAttribute("data-n"),
     );
@@ -155,7 +148,7 @@ async function open(options = {}) {
   const bring = async (files) => {
     await tap("use:" + chosen);
     await page.locator("#upload").setInputFiles(files);
-    await page.waitForSelector(".arc");
+    await page.waitForSelector(".cell");
   };
   const add = async (files, n = files.length) => {
     await bring(files);

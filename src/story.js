@@ -34,7 +34,7 @@ const PAPER = "#f8f4ea";
 const LAYOUTS = [
   ["stack", 0],
   ["tall", 0.95],
-  ["cover", 1.8],
+  ["full", 1.8],
   ["scatter", 2.65],
 ];
 /* The fourth scene: card colours offered, and what is laid on the page. */
@@ -82,8 +82,8 @@ function cast(demo) {
   set = {
     base,
     bare,
-    black: demo("black"),
-    cover: { ...demo("cover"), ratio: "9:16" },
+    black: demo("tall"),
+    cover: { ...demo("full"), ratio: "9:16" },
     ghosts: base.items.map((_, i) => ({
       ...blank,
       id: "story-" + i,

@@ -1,6 +1,6 @@
 import { S, app } from "./state.js";
 import {
-  RATIOS,
+  pageOf,
   clamp,
   createProject,
   perScene,
@@ -119,7 +119,7 @@ const lastScene = (p) => {
 export function spots(W, H) {
   const p = draft();
   if (!p) return { list: [] };
-  const r = RATIOS[p.ratio][0] / RATIOS[p.ratio][1],
+  const r = pageOf(p)[0] / pageOf(p)[1],
     w = Math.min(W - 20, (H - 20) * r),
     h = w / r,
     x = (W - w) / 2,
@@ -191,7 +191,7 @@ const base = (month) => ({
   days: [],
   entries: new Map(),
   picked: [],
-  view: "flip",
+  view: "grid",
   day: 0,
   open: false,
   at: 0,

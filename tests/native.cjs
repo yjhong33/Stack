@@ -132,7 +132,8 @@ const { open, photos, assert, BASE } = require("./helpers.cjs");
     window.access = "granted";
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await page.waitForSelector(".arc");
+  await page.waitForSelector(".cell");
+  await tap("view:flip");
   // Another album: it opens at its nearest month, and everything comes back.
   assert.match(await page.locator(".album-btn").innerText(), /모든 사진/);
   await tap("albums");

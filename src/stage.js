@@ -1,7 +1,8 @@
 import { S, app } from "./state.js";
 import {
   STYLES,
-  RATIOS,
+  pageOf,
+  isTrim,
   THEMES,
   THEMES_SHOWN,
   cardShape,
@@ -36,7 +37,7 @@ export const themesFor = (p) =>
     : THEMES_SHOWN.includes(p.theme)
       ? THEMES_SHOWN
       : [p.theme, ...THEMES_SHOWN];
-const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
+const ratio = (p) => pageOf(p)[0] / pageOf(p)[1];
 const mix = (a, b, k) => a + (b - a) * k;
 
 let hits = [],
@@ -115,7 +116,7 @@ const shapeOf = (p) =>
   [
     p.id,
     p.motion,
-    p.ratio,
+    pageOf(p).join("/"),
     p.seed,
     p.tilt,
     p.head,
@@ -236,7 +237,7 @@ function piece(c, W, H, u) {
       (isLook2(q[0]) ? STYLES : THEMES)[q[0].theme].bg ||
       "#ddd";
     c.beginPath();
-    c.roundRect(0, 0, px(R.w), px(R.h), px(14));
+    c.roundRect(0, 0, px(R.w), px(R.h), px(isTrim(q[0]) ? 2 : 14));
     c.fill();
     c.shadowColor = "transparent";
     c.clip();
@@ -1215,7 +1216,8 @@ export function up(e) {
   }
   if (S.focus >= 0) {
     if (was.zone === "out") closeCard();
-    else app.open(was.zone === "text" ? "text" : "adjust");
+    else if (was.zone === "text") app.open("text");
+    else if (S.sheet) app.shut();
     return;
   }
   if (was.zone === "ground") {

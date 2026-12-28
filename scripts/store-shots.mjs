@@ -122,10 +122,14 @@ async function month(page) {
 const shots = {};
 async function picking() {
   const { page, tap, rest } = await app();
+  // Both templates finished, not one of them half way.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await rest(4600);
   shots.home = await page.screenshot();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await tap("use:0");
   await page.setInputFiles("#upload", await month(page));
-  await page.waitForSelector(".arc");
+  await page.waitForSelector(".cell");
   await rest(1200);
   await tap("view:grid");
   await rest(600);

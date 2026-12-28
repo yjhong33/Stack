@@ -9,6 +9,8 @@ import {
   place,
   isLook2,
   isCut,
+  isTrim,
+  pageOf,
   backOf,
   RING,
   filterFor,
@@ -190,7 +192,7 @@ function printed(c, p, q, u, h, ink) {
   c.textAlign = q.step ? "left" : "center";
   if (q.step)
     c.fillText(p.line, q.left + q.w + q.gap, q.top + q.step / 2, wide);
-  else c.fillText(p.line, u / 2, q.top - u * 0.085, wide);
+  else c.fillText(p.line, u / 2, q.top - u * 0.068, wide);
 }
 /** The paper that several photos are printed on, with its line of writing. */
 function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
@@ -202,7 +204,7 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
   c.rotate(angle);
   c.translate(-u / 2, -h / 2);
   c.save();
-  shadow(c, p, u, W);
+  if (!isTrim(p)) shadow(c, p, u, W);
   c.fillStyle = card;
   c.fillRect(-q, -q, u + 2 * q, h + 2 * q);
   c.restore();
@@ -600,7 +602,8 @@ function drawGround(c, p, W, H, source) {
     paperId = p.pattern || s.pattern;
   if (paperId === "photo" && source) return behind(c, source, W, H, p.clear);
   if (paperId === "none") {
-    c.fillStyle = "#ffffff";
+    // Seen only where a last scene has fewer prints: paper, like the rest.
+    c.fillStyle = p.tint || s.card;
     c.fillRect(0, 0, W, H);
     return;
   }
@@ -778,7 +781,7 @@ export function drawScene(
     items.forEach((_, j) => {
       const g = place(p, W, H, f.count, j),
         a = appear(j);
-      if (!g.strip.first || !a) return;
+      if (!g.strip?.first || !a) return;
       const h = g.strip.rows * g.h + g.w * 0.1,
         off = ((g.strip.rows - g.strip.all) / 2) * g.h;
       c.save();
@@ -847,7 +850,7 @@ export function drawScene(
     const tile = assets.tile(p, item, g.w, {
         strip: cut,
         number: index + 1,
-        shade: !cut,
+        shade: !cut && !isTrim(p),
       }),
       edge = tile.edge || 0;
     c.drawImage(
@@ -997,6 +1000,7 @@ export function createPreview(getAsset, onReady) {
         source = id && ((back?.id === id && back.canvas) || photos.get(id));
       return grounds.get(
         [
+          p.tint,
           source ? `${id}|${source.width}|${!!p.clear}` : "",
           p.look,
           p.theme,
@@ -1104,9 +1108,7 @@ export async function createSession(
     images = new Map(),
     grounds = new Tiles(2e7),
     cut = isCut(p),
-    height =
-      (width * { "9:16": 16, "4:5": 5, "1:1": 1 }[p.ratio]) /
-      { "9:16": 9, "4:5": 4, "1:1": 1 }[p.ratio];
+    height = (width * pageOf(p)[1]) / pageOf(p)[0];
   const close = () => {
     for (const m of [tiles, images]) {
       for (const c of m.values()) free(c);
@@ -1133,7 +1135,7 @@ export async function createSession(
           item.id,
           cardTile(p, item, source, w, {
             strip: cut,
-            shade: !cut,
+            shade: !cut && !isTrim(p),
             number: g.offset + j + 1,
           }),
         );

@@ -12,6 +12,7 @@ const { open, photos, assert } = require("./helpers.cjs");
       null,
     ]),
   );
+  await t.tap("view:flip");
 
   /* ---- by date ---- */
   const cdp = await t.context.newCDPSession(page),
@@ -226,7 +227,6 @@ const { open, photos, assert } = require("./helpers.cjs");
   for (const x of ["scale:1.12", "scale:1.12"])
     await page.locator('[data-a^="scale:"]').last().click();
   await page.locator('[data-a^="turn:"]').last().click();
-  await page.locator('[data-a^="nudge:"]').first().click();
   await tap("shut");
   p = await t.saved(
     (p) => p.items[k]?.stickers?.[0]?.size > 0.25,

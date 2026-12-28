@@ -574,6 +574,8 @@ canvas:focus-visible {
   line-height: 1;
 }
 .feed {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
@@ -609,58 +611,12 @@ canvas:focus-visible {
   font-weight: 500;
   color: var(--accent);
 }
-.recent {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 0 16px 18px;
-}
-.recent button {
-  flex: 1 0 min(78%, 280px);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px 8px 8px;
-  border-radius: var(--r);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  text-align: left;
-}
-.recent img,
-.recent .blank {
-  width: 48px;
-  height: 56px;
-  flex: none;
-  object-fit: cover;
-  border-radius: 6px;
-}
-.recent button > span:not(.blank) {
-  flex: 1;
-  min-width: 0;
-}
-.recent b {
-  display: block;
-  font-size: min(0.9375rem, 19px);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.recent small {
-  font-size: min(0.8125rem, 16px);
-}
-.recent small,
-.recent .i {
-  color: var(--muted);
-}
 /* First the shape of the result, then only the templates that have it. */
 .shapes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding-bottom: 16px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding-bottom: 20px;
 }
 .shapes button {
   display: flex;
@@ -696,53 +652,89 @@ canvas:focus-visible {
   background: var(--raised);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-@media (max-width: 359px) {
+/* Low phones: one line for the date and slimmer choices. */
+@media (max-height: 620px) and (max-width: 559px) {
+  .slogan {
+    padding: 0 0 6px;
+  }
+  .slogan small {
+    display: none;
+  }
+  .feed h2 {
+    padding: 0 0 6px;
+  }
+  .shapes {
+    padding-bottom: 12px;
+  }
   .shapes button {
-    flex-direction: column;
-    text-align: center;
+    min-height: 48px;
+    padding: 0;
+  }
+  .shapes canvas {
+    display: none;
+  }
+  .shapes span {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .tpl b {
+    padding-top: 4px;
   }
 }
-.cols {
+/* Both templates at one height, as large as the screen allows. */
+.pairs {
+  flex: 0 1 auto;
+  min-height: 200px;
+  /* A little of the spare height on long phones, never on low ones. */
+  margin-top: max(0px, (100vh - 720px) * 0.2);
   display: flex;
-  gap: 10px;
-  align-items: flex-start;
-}
-.cols > div {
-  flex: 1 1 0;
-  min-width: 0;
-  display: grid;
-  gap: 14px;
+  justify-content: center;
+  gap: 12px;
 }
 .tpl {
-  display: block;
-  width: 100%;
-  text-align: left;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 #app .tpl:active {
   transform: scale(0.98);
 }
+.tpl .frame {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
 .tpl canvas {
+  width: 100%;
+  width: min(100cqw, 56.25cqh);
+  aspect-ratio: 9 / 16;
   outline: 1px solid var(--line);
   outline-offset: -1px;
-  width: 100%;
   display: block;
   border-radius: var(--r);
   background: var(--surface);
 }
-.tpl span {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 7px 2px 0;
-  line-height: 20px;
+.tpl b,
+.tpl small {
+  flex: none;
+  display: block;
+  text-align: center;
 }
 .tpl b {
-  font-size: min(0.9375rem, 19px);
+  padding-top: 10px;
+  font-size: min(1rem, 20px);
   font-weight: 600;
+  line-height: 1.35;
 }
 .tpl small {
   font-size: min(0.8125rem, 16px);
+  line-height: 1.4;
   color: var(--muted);
 }
 /* A bar of glass that floats over the feed, as on iPhone. */
@@ -2067,6 +2059,25 @@ img:not([src]) {
 .note.gap {
   padding-top: 14px;
 }
+.how {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 10px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0 18px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  border-radius: 22px;
+  white-space: nowrap;
+  font-size: min(0.875rem, 17px);
+  font-weight: 600;
+}
+p.how {
+  pointer-events: none;
+}
 .papers.backs {
   padding-top: 12px;
 }
@@ -2263,6 +2274,7 @@ input[type="text"]::placeholder {
   font-weight: 600;
 }
 .out-view {
+  container-type: size;
   flex: 1;
   min-height: 0;
   display: grid;
@@ -2281,9 +2293,8 @@ input[type="text"]::placeholder {
 }
 .out-view video,
 .out-view canvas {
-  height: 100%;
-  width: auto;
-  min-height: 0;
+  aspect-ratio: var(--r);
+  width: min(100cqw, 100cqh * var(--r));
   object-fit: contain;
 }
 .out-view > * {
@@ -2928,11 +2939,54 @@ input[type="text"]::placeholder {
     grid-row: 2 / 4;
     margin: 0;
   }
-  .slogan {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
+  .page.home {
+    position: relative;
+  }
+  .home .feed {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(200px, 280px) minmax(
+        0,
+        1fr
+      );
+    column-gap: 24px;
+    margin-top: -52px;
+    padding-bottom: calc(82px + var(--safe-b)) !important;
+  }
+  .home .slogan {
+    margin-top: 52px;
     padding: 0 0 10px;
+  }
+  .slogan small {
+    display: none;
+  }
+  .home .shapes {
+    align-self: start;
+    padding: 0;
+  }
+  .home .shapes button {
+    min-height: 56px;
+  }
+  .home .pairs {
+    grid-area: 1 / 2 / 4 / 3;
+    margin: 0 60px 0 0;
+    min-height: 0;
+    height: 100%;
+  }
+  .home .tpl {
+    flex: 0 1 180px;
+  }
+  .home .tpl .frame {
+    flex: 1;
+    aspect-ratio: auto;
+  }
+  .home .tpl b {
+    padding-top: 4px;
+  }
+  .home .head {
+    pointer-events: none;
+  }
+  .home .head button {
+    pointer-events: auto;
   }
   .sheet.modal.out {
     max-width: 820px;

@@ -67,12 +67,12 @@ const probe = (file) =>
   await tap("redo");
   assert.equal(await t.picture(), film);
   await t.style("layout");
-  await tap("motion:cover");
+  await tap("motion:scatter");
   await tap("tab:ratio");
   await tap("ratio:4:5");
   await tap("shut");
   p = await t.saved(
-    (p) => p.motion === "cover" && p.ratio !== "9:16" && p.theme === "noir",
+    (p) => p.motion === "scatter" && p.ratio !== "9:16" && p.theme === "noir",
     "edited",
   );
 
@@ -90,7 +90,10 @@ const probe = (file) =>
   await tap("make:video");
   await tap("kind:image");
   await page.waitForSelector(".shots img", { timeout: 30000 });
-  assert.equal(await page.locator(".shots img").count(), 3);
+  assert.equal(
+    await page.locator(".shots img").count(),
+    Math.ceil(p.items.length / 6),
+  );
   const fits = () =>
     page.evaluate(() => {
       const top = document
@@ -104,7 +107,10 @@ const probe = (file) =>
   const names = [];
   page.on("download", (d) => names.push(d));
   await tap("download");
-  await t.until(() => names.length === 3, "three picture files");
+  await t.until(
+    () => names.length === Math.ceil(p.items.length / 6),
+    "every picture file",
+  );
   const png = fs.readFileSync(await names[0].path());
   assert.equal(png.readUInt32BE(16), 1080);
   assert.equal(png.readUInt32BE(20), 1350);

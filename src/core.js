@@ -353,8 +353,8 @@ export const THEMES_SHOWN = [
   "cherry",
   "gelato",
 ];
-/** Of the four with four photos one is listed; the rest are its variants. */
-export const MODES_SHOWN = ["stack", "scatter", "cover", "full"];
+/** Of those with four photos one is listed; the rest are its variants. */
+export const MODES_SHOWN = ["stack", "scatter", "full"];
 export const FOURS = {
   tall: "세로",
   full: "네모",
@@ -364,6 +364,10 @@ export const FOURS = {
 };
 /** Four photos on a page that is itself the paper. */
 export const isFull = (p) => ["full", "step"].includes(p.motion);
+/** No background: the page is cut to the prints, which stand straight. A page
+    that is paper already has nothing to cut. */
+export const isTrim = (p) =>
+  isLook2(p) && p.pattern === "none" && !isFull(p) && p.items.length > 0;
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -594,49 +598,75 @@ const rnd = (n) => {
   return (v - Math.floor(v)) * 2 - 1;
 };
 export const RING = 0.07; // the checked border, by the width inside it
-/** Four photos two by two, the page being the paper itself. `step` has the
-    right column lower. Nothing is written until the person writes it. */
+/** Four photos two by two, the page being the paper itself, with room for a
+    title above. `step` has the right column lower. */
 export function fullPage(p, W, H, n) {
   const two = n === 4,
     step = two && p.motion === "step" ? 0.105 * W : 0,
     cols = two ? 2 : 1,
     rows = Math.ceil(n / cols),
-    gap = 0.016 * W,
-    left = 0.075 * W,
+    gap = 0.014 * W,
+    left = 0.058 * W,
     w = (W - 2 * left - gap * (cols - 1)) / cols;
-  let top = (step || !p.line ? 0.085 : 0.175) * W,
-    foot = 0.09 * W,
+  let top = 0.13 * W,
+    foot = 0.08 * W,
     h = (H - top - foot - step - gap * (rows - 1)) / rows;
   // Paper takes what is left of a very long page, so photos keep their shape.
-  const spare = two ? (h - w * 1.62) * rows : 0;
+  const spare = two ? (h - w * 1.72) * rows : 0;
   if (spare > 0) {
-    h = w * 1.62;
-    top += spare * 0.45;
-    foot += spare * 0.55;
+    h = w * 1.72;
+    top += spare * 0.5;
+    foot += spare * 0.5;
   }
   return { left, top, foot, gap, cols, rows, w, h, step };
 }
 /** Height of a photo by its width, on one sheet. */
 const SHEET_PHOTO = { booth: 1.36, cuts: 0.74, tall: 0.56 };
 /** One sheet: two by two in a wide mount, or a long strip of four. `tall` is
-    the strip of a photo booth: slim, even paper and an empty foot. */
-function onSheet(p, W, H, n, i) {
+    the strip of a photo booth: slim, even paper and an empty foot. Measured by
+    the width of the paper. */
+function sheetOf(p, n) {
   const two = p.motion === "booth",
     slim = p.motion === "tall",
-    e = STYLES[p.theme].family === "check" ? RING : 0,
     cols = two && n > 1 ? 2 : 1,
     rows = Math.ceil(n / cols),
     gap = two ? 0.016 : slim ? 0.053 : 0.04,
     block = two ? 0.74 : slim ? 0.88 : 0.86,
     cw = (block - gap * (cols - 1)) / cols,
     ch = cw * SHEET_PHOTO[p.motion],
-    top = two ? 0.15 : 0.07,
-    tall = top + rows * ch + (rows - 1) * gap + (two ? 0.21 : 0.27),
-    u = Math.min(
-      (W * (two ? 0.78 : n === 1 ? 0.74 : slim ? 0.72 : 0.56)) / (1 + 2 * e),
-      (H * (two ? 0.72 : slim ? 0.94 : 0.9)) / (tall + 2 * e),
+    top = two ? 0.15 : 0.07;
+  return {
+    two,
+    slim,
+    // The border around the paper.
+    e: STYLES[p.theme].family === "check" ? RING : 0,
+    cols,
+    rows,
+    gap,
+    block,
+    cw,
+    ch,
+    top,
+    tall: top + rows * ch + (rows - 1) * gap + (two ? 0.21 : 0.27),
+  };
+}
+function onSheet(p, W, H, n, i) {
+  const { two, slim, e, cols, rows, gap, block, cw, ch, top, tall } = sheetOf(
+      p,
+      n,
     ),
-    angle = p.tilt < 0.5 ? 0 : (two ? 0.045 : -0.035) * (p.tilt ?? 1),
+    trim = isTrim(p),
+    u = trim
+      ? Math.min(
+          W / (1 + 2 * e),
+          H / (sheetOf(p, Math.min(4, p.items.length)).tall + 2 * e),
+        )
+      : Math.min(
+          (W * (two ? 0.78 : n === 1 ? 0.74 : slim ? 0.72 : 0.56)) /
+            (1 + 2 * e),
+          (H * (two ? 0.72 : slim ? 0.94 : 0.9)) / (tall + 2 * e),
+        ),
+    angle = trim || p.tilt < 0.5 ? 0 : (two ? 0.045 : -0.035) * (p.tilt ?? 1),
     row = Math.floor(i / cols),
     last = Math.min(cols, n - row * cols),
     dx = ((i % cols) - (last - 1) / 2) * (cw + gap) * u,
@@ -661,6 +691,36 @@ function onSheet(p, W, H, n, i) {
   };
 }
 /** Look 2 arrangement. Deterministic, so preview and saved files match. */
+/** Prints side by side without gaps, for a page that is cut to them. */
+function tiles(p, n) {
+  const cols =
+    p.motion === "stack" || n === 1 || n === 3
+      ? 1
+      : p.motion === "wall"
+        ? 3
+        : 2;
+  return {
+    cols,
+    rows: p.motion === "stack" ? 1 : Math.ceil(n / cols),
+    h: Math.max(...p.items.map((i) => cardShape(p, i, isCut(p)).h)),
+  };
+}
+/** Width and height of the finished picture. */
+export function pageOf(p) {
+  if (!isTrim(p)) return RATIOS[p.ratio];
+  const n = Math.min(perScene(p), p.items.length);
+  let r;
+  if (hasLine(p)) {
+    const { e, tall } = sheetOf(p, n);
+    r = (tall + 2 * e) / (1 + 2 * e);
+  } else {
+    const q = tiles(p, n);
+    r = (q.rows * q.h) / q.cols;
+  }
+  // As many pixels as a story, which every phone can play as a video.
+  const w = Math.min(1080, Math.sqrt(2e6 / r));
+  return [Math.round(w), Math.round(w * r)];
+}
 export function layout2(p, W, H, n, i) {
   const seed = (p.seed || 0) * 53,
     wide = W / H > 0.7,
@@ -672,6 +732,20 @@ export function layout2(p, W, H, n, i) {
       side = i % 2 ? 1 : -1;
     return lean * side * (0.028 + 0.05 * Math.abs(v));
   };
+  if (isTrim(p) && !hasLine(p)) {
+    const all = tiles(p, Math.min(perScene(p), p.items.length)),
+      { cols, rows } = tiles(p, n),
+      w = Math.min(W / all.cols, H / (all.rows * all.h)),
+      row = p.motion === "stack" ? 0 : Math.floor(i / cols),
+      last = p.motion === "stack" ? 1 : Math.min(cols, n - row * cols);
+    return {
+      w,
+      h: w * all.h,
+      x: W / 2 + ((cols === 1 ? 0 : i % cols) - (last - 1) / 2) * w,
+      y: H / 2 + (row - (rows - 1) / 2) * w * all.h,
+      angle: 0,
+    };
+  }
   if (p.motion === "strip") {
     const cols = n > 1 ? 2 : 1,
       rows = Math.ceil(n / cols),
@@ -814,7 +888,7 @@ export function layout2(p, W, H, n, i) {
 /** Where photo i of n goes. `head` keeps the top of the page for a title. */
 export function place(p, W, H, n, i) {
   if (!isLook2(p)) return layout(p, W, H, n, i);
-  const top = H * (p.head || 0),
+  const top = isTrim(p) ? 0 : H * (p.head || 0),
     g = layout2(p, W, H - top, n, i);
   g.y += top;
   if (g.strip) g.strip.cy += top;

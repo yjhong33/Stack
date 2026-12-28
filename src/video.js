@@ -1,11 +1,11 @@
 import { Muxer, ArrayBufferTarget } from "mp4-muxer";
 import { createSession } from "./render.js";
-import { RATIOS, timeline } from "./core.js";
+import { pageOf, timeline } from "./core.js";
 import { canvasBlob } from "./media.js";
 const abort = () => new DOMException("취소했어요.", "AbortError");
 const tick = () => new Promise((r) => setTimeout(r, 0));
 export function outputSize(p, quality = "1080") {
-  const base = RATIOS[p.ratio],
+  const base = pageOf(p),
     factor = quality === "720" ? 2 / 3 : quality === "2160" ? 2 : 1;
   return base.map((n) => Math.round((n * factor) / 2) * 2);
 }

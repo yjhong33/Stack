@@ -978,12 +978,6 @@ const actions = {
     app.render();
   },
   story: (v) => stage.turnStory(Number(v)),
-  replay: async () => {
-    S.opener = false;
-    await app.go("intro");
-    prepare(S.sample);
-    stage.showIntro();
-  },
   go: (v) => app.go(v),
   back: () => (S.focus >= 0 ? stage.closeCard() : app.go("home")),
   shape: (v) => {
@@ -1262,16 +1256,8 @@ const actions = {
   "sticker-remove": () => app.dropSticker(),
   color: (v) => stage.tune((s) => (s.color = v), { key: "ink" + S.sel }),
   "no-decoration": () => app.edit((p) => (p.decoration = "none")),
-  scale: (v) =>
-    S.sel
-      ? stage.tune((s) => (s.size *= Number(v)))
-      : stage.reframe((c) => (c.zoom = clamp(c.zoom * Number(v), 1, 5))),
+  scale: (v) => stage.tune((s) => (s.size *= Number(v))),
   turn: (v) => stage.tune((s) => (s.rotation += Number(v))),
-  nudge: (v) => {
-    const [x, y] = v.split(",").map(Number);
-    if (S.sel) stage.tune((s) => ((s.x += x * 0.03), (s.y += y * 0.03)));
-    else stage.reframe((c) => ((c.x += x * 0.05), (c.y += y * 0.05)));
-  },
   "crop-reset": () =>
     stage.reframe((c) => Object.assign(c, { zoom: 1, x: 0, y: 0 })),
   /* files */
