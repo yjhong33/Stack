@@ -27,6 +27,14 @@ const fs = require("node:fs"),
         [x, y],
       );
   await t.begin();
+  // The first question narrows the templates down.
+  const shown = () =>
+    page.locator(".tpl b").evaluateAll((l) => l.map((e) => e.textContent));
+  assert.deepEqual(await shown(), ["스크랩", "매거진", "스택"]);
+  await tap("shape:one");
+  assert.deepEqual(await shown(), ["필름 카드"]);
+  await tap("shape:four");
+  assert.deepEqual(await shown(), ["기본 네 컷", "세로 네 컷", "체크 액자"]);
   await t.template("booth");
   await t.add(await photos(page, Array(4).fill("2026:12:24 09:12:00")));
   let p = await t.saved(
@@ -92,12 +100,39 @@ const fs = require("node:fs"),
   assert.ok(fs.statSync("review/cuts-saved.png").size > 50000);
   await tap("shut");
 
-  // A piece in a theme and layout no longer on offer opens as it was. Both
-  // stand first in their lists, only for this piece.
   const names = (pre) =>
     page
       .locator(`.sheet [data-a^="${pre}:"]`)
       .evaluateAll((l) => l.map((e) => e.dataset.a.split(":")[1]));
+  // Four photos over the whole page: no writing, so nothing but photos and
+  // the thin paper between them, in every shape of page.
+  await tap("back");
+  await page.waitForSelector(".home");
+  await t.template("full");
+  await t.add(await photos(page, Array(4).fill("2026:12:25 09:12:00")));
+  p = await t.saved((p) => p.motion === "full" && !p.line, "full page");
+  assert.equal(p.items.length, 4);
+  await page.waitForTimeout(700);
+  await t.style("ratio");
+  await tap("ratio:1:1");
+  await t.saved((p) => p.motion === "full" && p.ratio === "1:1", "square");
+  await tap("tab:layout");
+  assert.deepEqual(await names("motion"), [
+    "scatter",
+    "stack",
+    "cover",
+    "full",
+    "full",
+    "cuts",
+    "booth",
+  ]);
+  await tap("motion:booth");
+  await t.saved((p) => p.motion === "booth", "smaller variant");
+  await tap("undo");
+  await tap("shut");
+
+  // A piece in a theme and layout no longer on offer opens as it was. Both
+  // stand first in their lists, only for this piece.
   await tap("back");
   await page.evaluate(
     () =>
@@ -110,7 +145,7 @@ const fs = require("node:fs"),
               .objectStore("projects"),
             all = s.getAll();
           all.onsuccess = () => {
-            const p = all.result[0];
+            const p = all.result.sort((a, b) => b.updatedAt - a.updatedAt)[0];
             Object.assign(p, { theme: "cafe", motion: "cascade" });
             s.put(p).onsuccess = () => {
               r.result.close();

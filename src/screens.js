@@ -4,6 +4,7 @@ import {
   LOOKS,
   MODES,
   MODES_SHOWN,
+  FOURS,
   BACKGROUNDS,
   PATTERNS,
   TINTS,
@@ -20,7 +21,7 @@ import {
 import { icon, inkDrop, themeCard } from "./icons.js";
 import { FONTS } from "./fonts.js";
 import { ART, SHELVES, TEXT_STYLES, stickerName } from "./stickers.js";
-import { TEMPLATES } from "./templates.js";
+import { TEMPLATES, SHAPES } from "./templates.js";
 import { shapeOf } from "./home.js";
 import { selected, themesFor } from "./stage.js";
 import { isNative } from "./platform.js";
@@ -114,29 +115,25 @@ const top = (title, right = "") =>
 /** "12월 27일 일요일" for today, in the phone's own time. */
 export const today = (d = new Date()) =>
   `${d.getMonth() + 1}월 ${d.getDate()}일 ${"일월화수목금토"[d.getDay()]}요일`;
-/** Templates by column, so that both sides of the feed end level. */
-const COLUMNS = {
-  2: [
-    [0, 5, 2],
-    [1, 4, 3],
-  ],
-  3: [
-    [0, 2],
-    [1, 4],
-    [5, 3],
-  ],
-};
 function home() {
   const card = (n) => {
       const q = TEMPLATES[n];
       return btn(
         "use:" + n,
-        `<canvas data-t="tpl|${q.id}" style="aspect-ratio:${shapeOf(q)}" aria-hidden="true"></canvas><span><b>${q.name}</b><small>${q.max}장</small></span>`,
+        `<canvas data-t="tpl|${q.id}" style="aspect-ratio:${shapeOf(q)}" aria-hidden="true"></canvas><span><b>${q.name}</b>${q.max === 4 ? "" : `<small>${q.max}장</small>`}</span>`,
         "tpl",
         `data-n="${n}" data-key="t${q.id}" aria-label="${q.name}, ${q.line}. 이 템플릿으로 만들기"`,
       );
     },
-    last = S.projects.slice(0, 8);
+    last = S.projects.slice(0, 8),
+    list = SHAPES[S.shape][3],
+    // A tall one on the left, the rest beside it.
+    cols =
+      S.size.w >= 560
+        ? list.map((n) => [n])
+        : list.length > 1
+          ? [[list[0]], list.slice(1)]
+          : [list];
   return `<section class="page home">${top('<span class="word">Stack</span>', ib("help", "help", "사용법 보기"))}<div class="feed"><div class="slogan"><p>오늘의 순간을 한 장에</p><small><span data-today>${today()}</span> · <b>오늘</b></small></div>${
     last.length
       ? `<h2>최근 작업</h2><div class="recent">${last
@@ -150,7 +147,20 @@ function home() {
           )
           .join("")}</div>`
       : ""
-  }<h2>${last.length ? "템플릿" : "어떤 스타일로 만들까요?"}</h2><div class="cols">${COLUMNS[S.size.w >= 560 ? 3 : 2].map((c) => `<div>${c.map(card).join("")}</div>`).join("")}</div></div>${tabs("home")}</section>`;
+  }<h2>어떤 모양으로 만들까요?</h2><div class="shapes" role="group" aria-label="모양">${Object.entries(
+    SHAPES,
+  )
+    .map(([id, [name, count, wire]]) =>
+      btn(
+        "shape:" + id,
+        `${cv("wire|" + wire, 36, 52)}<span><b>${name}</b><small>${count}</small></span>`,
+        "",
+        pressed(S.shape === id),
+      ),
+    )
+    .join(
+      "",
+    )}</div><div class="cols ${S.shape}" data-key="s-${S.shape}">${cols.map((c) => `<div>${c.map(card).join("")}</div>`).join("")}</div></div>${tabs("home")}</section>`;
 }
 const img = (id) => {
   const src = pick.thumb(id);
@@ -460,7 +470,7 @@ function edit() {
     );
   const tools = foc
     ? tool("text", "문구") +
-      tool("frame", "프레임") +
+      tool("frame", "종이") +
       tool("look", "필터") +
       tool("sticker", "스티커") +
       tool("adjust", "조정", "tune") +
@@ -470,7 +480,7 @@ function edit() {
         themeCard(look.bg || look.paper, look.card || look.frame, look.ink) +
           "<span>스타일</span>",
         STYLE_TABS[S.sheet] ? "on" : "",
-        'aria-label="스타일. 테마, 레이아웃, 비율, 프레임, 필터"',
+        'aria-label="스타일. 모양, 종이, 비율, 필터"',
       ) +
       tool("photos", "사진") +
       btn(
@@ -579,16 +589,29 @@ const privacy = () =>
 /* ---- sheets ---- */
 /** What changes the whole piece, side by side in one sheet. */
 export const STYLE_TABS = {
-  theme: "테마",
-  layout: "레이아웃",
+  layout: "모양",
+  theme: "종이",
   ratio: "비율",
   frame: "프레임",
   look: "필터",
+};
+/** Photos shown in the outline of a layout. */
+const WIRES = {
+  stack: 3,
+  cover: 3,
+  booth: 4,
+  full: 4,
+  cuts: 4,
+  grid: 4,
+  cascade: 5,
 };
 const styleBar = () =>
   `<div class="grip" data-g="sheet"><i class="grab"></i><div class="sheet-head"><h2 tabindex="-1" class="sr">스타일</h2><div class="tabbed" role="group" aria-label="스타일 종류">${Object.entries(
     STYLE_TABS,
   )
+    // Paper and its colour are chosen in one place; only pieces in the first
+    // look still have a separate frame.
+    .filter(([id]) => id !== "frame" || !isLook2(S.p))
     .map(([id, name]) => btn("tab:" + id, name, "", pressed(S.sheet === id)))
     .join("")}</div>${ib("shut", "close", "닫기")}</div></div>`;
 const bar = (title, right = "", tag = "") =>
@@ -616,6 +639,16 @@ const inkRow = (on) =>
   `<div class="swatches slim">${Object.entries(INKS)
     .map(([c, name]) => swatch("color:" + c, c, name, on === c))
     .join("")}${custom("ink", on, !INKS[on])}</div>`;
+/** Colours for the paper; the first one is the paper's own. */
+const tints = (now, idle) => {
+  const { cards, card } = STYLES[S.p.theme],
+    own = cards?.[0] || card;
+  return `<div class="swatches slim ${idle ? "idle" : ""}" ${idle ? "inert" : ""}>${swatch("tint:", own, "기본", !now)}${Object.entries(
+    TINTS,
+  )
+    .map(([c, name]) => swatch("tint:" + c, c, name, now === c))
+    .join("")}${custom("tint", now || own, now && !TINTS[now])}</div>`;
+};
 function low() {
   const p = S.p,
     foc = S.focus >= 0,
@@ -653,35 +686,53 @@ function low() {
     case "layout": {
       const lean = p.tilt ?? 1;
       return [
-        "레이아웃",
+        "모양",
         thumbs(
           (look2
-            ? MODES_SHOWN.includes(p.motion)
+            ? MODES_SHOWN.includes(p.motion) || FOURS[p.motion]
               ? MODES_SHOWN
               : [p.motion, ...MODES_SHOWN]
             : OLD_MODES
           ).map((m) => ({
             a: "motion:" + m,
-            t: "layout|" + m,
+            t: look2 ? `wire|${m}|${WIRES[m] || 6}` : "layout|" + m,
             w: 50,
             h: 72,
             name: MODES[m],
-            on: p.motion === m,
+            on: p.motion === m || (m === "full" && !!FOURS[p.motion]),
           })),
         ) +
           `<div class="both">${
-            look2 && p.motion !== "strip"
+            FOURS[p.motion] && look2
               ? seg(
-                  [
-                    ["tilt:0", "반듯하게", lean < 0.5],
-                    ["tilt:1", "자연스럽게", lean >= 0.5 && lean < 1.6],
-                    ["tilt:2", "자유롭게", lean >= 1.6],
-                  ],
-                  "기울기",
-                )
-              : ""
+                  Object.entries(FOURS).map(([m, name]) => [
+                    "motion:" + m,
+                    name,
+                    p.motion === m,
+                  ]),
+                  "네 컷 모양",
+                ) +
+                (p.motion === "full"
+                  ? ""
+                  : ib(
+                      "tilt:" + (lean < 0.5 ? 1 : 0),
+                      "align",
+                      "반듯하게",
+                      pressed(lean < 0.5),
+                      "glass",
+                    ))
+              : look2 && p.motion !== "strip"
+                ? seg(
+                    [
+                      ["tilt:0", "반듯하게", lean < 0.5],
+                      ["tilt:1", "자연스럽게", lean >= 0.5 && lean < 1.6],
+                      ["tilt:2", "자유롭게", lean >= 1.6],
+                    ],
+                    "기울기",
+                  )
+                : ""
           }${
-            N > 1 && !["grid", "strip", "booth", "cuts"].includes(p.motion)
+            N > 1 && !["grid", "strip"].includes(p.motion) && !FOURS[p.motion]
               ? ib("shuffle", "shuffle", "사진 배치 섞기", "", "glass")
               : ""
           }</div>`,
@@ -705,22 +756,48 @@ function low() {
           })),
         ).replace('class="thumbs"', 'class="thumbs ratios"'),
       ];
-    case "theme":
-      return [
-        "테마",
-        thumbs(
-          themesFor(p).map((t) => ({
-            a: "theme:" + t,
-            t: "theme|" + t,
-            w: look2 ? 62 : 46,
-            h: look2 ? 96 : 72,
-            name: look2 ? STYLES[t].name : THEMES[t].name,
-            on: p.theme === t,
-          })),
-        ),
-        look2 ? "" : btn("new-look", "새 디자인으로 바꾸기", "txt acc"),
-      ];
+    case "theme": {
+      if (!look2)
+        return [
+          "종이",
+          thumbs(
+            themesFor(p).map((t) => ({
+              a: "theme:" + t,
+              t: "theme|" + t,
+              w: 46,
+              h: 72,
+              name: THEMES[t].name,
+              on: p.theme === t,
+            })),
+          ),
+          btn("new-look", "새 디자인으로 바꾸기", "txt acc"),
+        ];
+      const bare = !strip && p.items.every((i) => !i.frame),
+        list = themesFor(p).map((t) => ({
+          a: "theme:" + t,
+          t: "print|" + t,
+          w: 56,
+          h: 70,
+          name: STYLES[t].name,
+          on: !bare && p.theme === t,
+        }));
+      if (!strip)
+        list.push({
+          a: "frame:0",
+          t: "print|",
+          w: 56,
+          h: 70,
+          name: "사진만",
+          on: bare,
+        });
+      return ["종이", thumbs(list) + tints(p.tint || "", bare)];
+    }
     case "bg": {
+      if (look2 && p.motion === "full")
+        return [
+          "배경",
+          `<p class="note">사진이 화면을 꽉 채워서 배경 대신 종이가 보여요</p>${tints(p.tint || "")}`,
+        ];
       const c = groundOf(p),
         now = p.pattern || (look2 && STYLES[p.theme].pattern) || "";
       return [
@@ -754,27 +831,20 @@ function low() {
     }
     case "frame": {
       const on = same((i) => i.frame),
-        tint = foc && !strip ? item.tint || p.tint || "" : p.tint || "",
-        own = look2 ? STYLES[p.theme].cards?.[0] || STYLES[p.theme].card : "";
+        tint = foc && !strip ? item.tint || p.tint || "" : p.tint || "";
       return [
-        "프레임",
+        look2 ? "종이" : "프레임",
         (strip
           ? '<p class="note">사진이 종이 한 장에 함께 담겨요. 종이 색을 골라 보세요</p>'
           : seg(
               [
                 ["frame:1", "필름 카드", on === true],
-                ["frame:0", "없음", on === false],
+                ["frame:0", "사진만", on === false],
               ],
               "프레임",
             )) +
           (look2
-            ? `<div class="swatches ${on === false && !strip ? "idle" : ""}">${swatch("tint:", own, "기본", !tint)}${Object.entries(
-                TINTS,
-              )
-                .map(([c, name]) => swatch("tint:" + c, c, name, tint === c))
-                .join(
-                  "",
-                )}${custom("tint", tint || own, tint && !TINTS[tint])}</div>`
+            ? tints(tint, on === false && !strip)
             : `<div class="note-row"><p class="note">프레임 색은 새 디자인에서 바꿀 수 있어요</p>${btn("new-look", "새 디자인으로 바꾸기", "txt acc")}</div>`),
         all,
         tag,
@@ -811,7 +881,7 @@ function low() {
         "문구",
         `<input type="text" data-i="caption" data-key="caption-${item.id}" aria-label="사진 아래 문구" maxlength="40" value="${esc(captionFor(p, item))}" placeholder="문구 입력" autocomplete="off" enterkeyhint="done">${fontRow("font", fontFor(p, item))}`,
         hidden
-          ? btn("frame:1", "프레임을 켜면 보여요", "txt acc")
+          ? btn("frame:1", "종이를 켜면 보여요", "txt acc")
           : N > 1
             ? btn("caption-all", "전체에 적용", "txt acc")
             : "",

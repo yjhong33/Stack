@@ -655,6 +655,58 @@ canvas:focus-visible {
 .recent .i {
   color: var(--muted);
 }
+/* First the shape of the result, then only the templates that have it. */
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-bottom: 16px;
+}
+.shapes button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px 6px;
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
+  text-align: left;
+  transition: box-shadow 0.2s;
+}
+.shapes b,
+.shapes small {
+  display: block;
+  white-space: nowrap;
+}
+.shapes b {
+  font-size: min(0.9375rem, 19px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--fg);
+}
+.shapes small {
+  font-size: min(0.8125rem, 16px);
+}
+.shapes [aria-pressed="true"] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+@media (max-width: 359px) {
+  .shapes button {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+@media (max-width: 559px) {
+  .cols.four > :first-child {
+    flex-grow: 2.2;
+  }
+}
 .cols {
   display: flex;
   gap: 10px;

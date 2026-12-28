@@ -133,6 +133,11 @@ async function open(options = {}) {
   /** The template the next steps start from, by its place on the first screen. */
   let chosen = 0;
   const template = async (id) => {
+    await tap(
+      "shape:" +
+        ({ single: "one", full: "four", cuts: "four", booth: "four" }[id] ||
+          "many"),
+    );
     chosen = Number(
       await page.locator(`.tpl[data-key="t${id}"]`).getAttribute("data-n"),
     );

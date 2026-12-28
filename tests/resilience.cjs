@@ -176,12 +176,11 @@ const { open, photos, assert } = require("./helpers.cjs");
     "layout",
     "ratio",
     "theme",
-    "frame",
     "look",
     "sticker",
     "bg",
   ]) {
-    if (["layout", "ratio", "theme", "frame", "look"].includes(sheet))
+    if (["layout", "ratio", "theme", "look"].includes(sheet))
       await t.style(sheet);
     else if (sheet) await tap("sheet:" + sheet);
     await page.waitForTimeout(380);

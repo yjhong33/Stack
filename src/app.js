@@ -470,7 +470,15 @@ async function start(assets, extra = {}) {
     id: crypto.randomUUID(),
     items: createProject(assets).items,
     title: main ? pick.dayLabel(main) : own ? "새 스택" : "예시 스택",
-    line: main ? main.replaceAll("-", ".") : own ? "" : "our little days",
+    // A full page is all photos until something is written.
+    line:
+      S.draft?.motion === "full"
+        ? ""
+        : main
+          ? main.replaceAll("-", ".")
+          : own
+            ? ""
+            : "our little days",
     ...(own ? {} : { sample: true, font: "caveat" }),
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -953,6 +961,10 @@ const actions = {
   },
   go: (v) => app.go(v),
   back: () => (S.focus >= 0 ? stage.closeCard() : app.go("home")),
+  shape: (v) => {
+    S.shape = v;
+    app.render();
+  },
   use: (v) => {
     S.tpl = Number(v);
     return choose(false);
@@ -1145,7 +1157,15 @@ const actions = {
     root.querySelector(".shelf")?.scrollTo(0, 0);
   },
   shuffle: () => app.edit((p) => p.seed++),
-  theme: (v) => app.edit((p) => (p.theme = v)),
+  theme: (v) =>
+    app.edit((p) => {
+      p.theme = v;
+      if (!isLook2(p)) return;
+      // The paper is taken as it is pictured: in its own colour, around photos.
+      delete p.tint;
+      if (p.items.every((i) => !i.frame))
+        p.items.forEach((i) => (i.frame = true));
+    }),
   "new-look": () => {
     app.edit((p) => (p.look = 2));
     app.toast("새 디자인으로 바꿨어요", true);

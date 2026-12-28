@@ -12,6 +12,7 @@ import {
   hasLine,
   timeline,
   place,
+  createProject,
   playEnd,
   sceneOf,
 } from "./core.js";
@@ -513,10 +514,86 @@ const sampleOf = (p, change) => {
     items: p.items.slice(start, start + 6),
   };
 };
+const wires = new Map();
+/** A layout as blank prints, so that it reads as an arrangement and nothing
+    else. */
+function wire(c, motion, n, W, H) {
+  const id = motion + n;
+  if (!wires.has(id))
+    wires.set(
+      id,
+      createProject(
+        Array.from({ length: n }, () => ({ id: "" })),
+        { motion },
+      ),
+    );
+  const p = wires.get(id),
+    box = (x, y, w, h, fill) => {
+      c.fillStyle = fill;
+      c.fillRect(x, y, w, h);
+    };
+  for (let i = 0; i < n; i++) {
+    const g = place(p, W, H, n, i),
+      q = g.sheet,
+      paper = (h) => {
+        c.shadowColor = "rgba(0,0,0,.45)";
+        c.shadowBlur = W * 0.03;
+        box(-g.w / 2, -g.h / 2, g.w, h, "#efece4");
+        c.shadowColor = "transparent";
+      };
+    if (q && !i) {
+      c.save();
+      c.translate(q.cx, q.cy);
+      c.rotate(g.angle);
+      box(-q.u / 2, (-q.tall * q.u) / 2, q.u, q.tall * q.u, "#efece4");
+      c.restore();
+    }
+    c.save();
+    c.translate(g.x, g.y);
+    c.rotate(g.angle);
+    if (q) box(-g.w / 2, -g.h / 2, g.w, g.h, "#8ea5b6");
+    else {
+      paper(g.h);
+      const e = g.w * 0.07;
+      box(e - g.w / 2, e - g.h / 2, g.w - 2 * e, g.w - 2 * e, "#8ea5b6");
+    }
+    c.restore();
+  }
+}
+/** One print on one paper: only the paper differs from its neighbours. */
+function paper(c, theme, W, H) {
+  const p = S.p,
+    one = {
+      ...p,
+      theme: theme || p.theme,
+      motion: "stack",
+      tilt: 0,
+      items: [{ ...p.items[0], frame: !!theme, caption: "" }],
+    };
+  delete one.tint;
+  delete one.items[0].tint;
+  const { h } = cardShape(one, one.items[0]),
+    w = Math.min(W * 0.84, (H * 0.88) / h);
+  // Light enough for black paper, dark enough for white.
+  c.fillStyle = "#6d7a85";
+  c.fillRect(0, 0, W, H);
+  c.translate(W / 2, H / 2);
+  const t = preview.tile(one, one.items[0], Math.round(w), {
+      strip: false,
+      number: 1,
+      shade: true,
+    }),
+    e = (t.edge || 0) * w;
+  c.drawImage(t, -w / 2 - e, (-h * w) / 2 - e, w + 2 * e, h * w + 2 * e);
+}
 function mini(c, kind, a, W, H) {
   const p = S.p,
     item = p?.items[Math.max(0, S.focus)];
   if (kind === "tpl") drawScene(c, demo(a), W, H, preview);
+  else if (kind === "wire") {
+    const [motion, n] = a.split("|");
+    wire(c, motion, Number(n), W, H);
+  } else if (kind === "print") paper(c, a, W, H);
   else if (kind === "art") drawShelf(c, a, W);
   else if (kind === "item") {
     const i = p.items.find((v) => v.id === a);
@@ -549,7 +626,7 @@ function schedule() {
     draw();
   });
 }
-const FIXED = ["tpl", "art"]; // independent of the open piece
+const FIXED = ["tpl", "art", "wire"]; // independent of the open piece
 let loaded = 0;
 export const fresh = () => {
   loaded++;
@@ -568,7 +645,8 @@ function draw() {
   let quota = 2,
     waiting = false;
   for (const cv of document.querySelectorAll("canvas[data-t]")) {
-    const [kind, arg] = cv.dataset.t.split("|"),
+    const [kind, ...rest] = cv.dataset.t.split("|"),
+      arg = rest.join("|"),
       live = ["stage", "reel", "lesson", "loop", "draft"].includes(kind),
       showing = kind === "tpl" && arg === showId;
     // Small pictures wait while something moves; new ones come a few a frame.
@@ -576,7 +654,10 @@ function draw() {
       waiting = true;
       continue;
     }
-    if (!S.p && !["tpl", "art", "reel", "lesson", "draft"].includes(kind))
+    if (
+      !S.p &&
+      !["tpl", "art", "wire", "reel", "lesson", "draft"].includes(kind)
+    )
       continue;
     const W = Math.round(cv.clientWidth * k),
       H = Math.round(cv.clientHeight * k);

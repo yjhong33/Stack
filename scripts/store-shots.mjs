@@ -15,7 +15,7 @@ const OUT = "store/screenshots/",
     ["home", "오늘의 순간을\n한 장에", "#a3bdd1", "#17181b"],
     ["edit", "사진만 고르면\n바로 완성", "#5c2230", "#fff6ec"],
     ["days", "날짜를 넘기며\n그날의 사진을", "#e3c98f", "#17181b"],
-    ["frame", "프레임과 필터도\n취향대로", "#d3a3a4", "#17181b"],
+    ["frame", "종이 색과 필터도\n취향대로", "#d3a3a4", "#17181b"],
     ["sticker", "스티커와 글씨로\n나답게", "#8f9f82", "#17181b"],
     ["out", "사진과 영상으로\n바로 공유", "#f5f1e8", "#17181b"],
   ];
@@ -149,7 +149,7 @@ async function editing() {
   await rest(2500);
   shots.edit = await page.screenshot();
   await tap("style");
-  await tap("tab:frame");
+  await tap("tab:theme");
   await rest(900);
   shots.frame = await page.screenshot();
   await tap("shut");

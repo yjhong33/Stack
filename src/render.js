@@ -175,7 +175,7 @@ function checks(c, x, y, w, h, q, ink) {
     for (const v of [x, x + w - q]) c.fillRect(v, y + i * qy, q, qy);
 }
 /** The paper that several photos are printed on, with its line of writing. */
-function drawSheet(c, p, { cx, cy, u, e, tall, film }, angle, W) {
+function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
   const card = p.tint || STYLES[p.theme].card,
     ink = inkOn(p, null, card),
     q = e * u,
@@ -188,6 +188,8 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film }, angle, W) {
   c.fillStyle = card;
   c.fillRect(-q, -q, u + 2 * q, h + 2 * q);
   c.restore();
+  if (full && STYLES[p.theme].family === "check")
+    checks(c, 0, 0, u, h, full.m * 0.75, STYLES[p.theme].ink);
   if (q) checks(c, -q, -q, u + 2 * q, h + 2 * q, q, STYLES[p.theme].ink);
   paper(c, u, h, 0.16, u / 420);
   if (film) {
@@ -205,12 +207,17 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film }, angle, W) {
   c.fillStyle = ink;
   c.textAlign = "center";
   c.textBaseline = "middle";
-  let f = u * (film ? 0.075 : 0.1);
+  let f = u * (full ? 0.062 : film ? 0.075 : 0.1);
   do {
     c.font = fontCSS(p.font, f);
     f *= 0.95;
   } while (c.measureText(p.line).width > u * 0.8 && f > u * 0.03);
-  c.fillText(p.line, u / 2, h - u * (film ? 0.1 : 0.135), u * 0.86);
+  c.fillText(
+    p.line,
+    u / 2,
+    h - (full ? full.m + full.foot / 2 : u * (film ? 0.1 : 0.135)),
+    u * 0.86,
+  );
 }
 function base(c, style, card, w, h) {
   const { family } = style;
@@ -761,9 +768,10 @@ export function drawScene(
     });
   const cut = isCut(p),
     first = place(p, W, H, f.count, 0);
-  if (first.sheet && appear(0)) {
+  // A page that is all paper is there from the start.
+  if (first.sheet && (appear(0) || first.sheet.full)) {
     c.save();
-    c.globalAlpha = Math.min(1, appear(0) * 1.6);
+    c.globalAlpha = first.sheet.full ? 1 : Math.min(1, appear(0) * 1.6);
     drawSheet(c, p, first.sheet, first.angle, W);
     c.restore();
   }
@@ -961,7 +969,7 @@ export function createPreview(getAsset, onReady) {
           p.look,
           p.theme,
           Math.round(w),
-          opts.strip,
+          opts.strip && cardShape(p, item, true).h.toFixed(3),
           opts.shade,
           opts.number,
           item.ghost,

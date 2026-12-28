@@ -81,7 +81,7 @@ export const TEMPLATES = [
   {
     id: "cuts",
     from: 4,
-    name: "네 컷",
+    name: "세로 네 컷",
     line: "세로로 이어지는 네 컷",
     max: 4,
     set: {
@@ -91,7 +91,22 @@ export const TEMPLATES = [
       pattern: "sun",
     },
   },
+  {
+    id: "full",
+    from: 0,
+    name: "기본 네 컷",
+    line: "화면을 꽉 채우는 네 컷",
+    max: 4,
+    // The ground shows once a smaller variant is chosen.
+    set: { motion: "full", background: "#a3bdd1", pattern: "sun" },
+  },
 ];
+/** What the first screen asks: how the result is built, then only what fits. */
+export const SHAPES = {
+  one: ["한 장", "1장", "stack|1", [2]],
+  four: ["네 컷", "4장", "full|4", [6, 5, 4]],
+  many: ["여러 장", "3~8장", "scatter|6", [0, 1, 3]],
+};
 export const templateOf = (id) =>
   TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
 /** A project ready to receive photos, up to the template's number. */
@@ -111,7 +126,7 @@ export function example(id, photos) {
     ),
     p = fromTemplate(id, list);
   p.font = "caveat";
-  p.line = "our little days";
+  if (p.motion !== "full") p.line = "our little days";
   p.items.forEach((item, i) => {
     // The large photo of a magazine page has others lying on its caption.
     item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";

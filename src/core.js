@@ -4,8 +4,9 @@ export const MODES = {
   scatter: "스크랩",
   stack: "스택",
   grid: "그리드",
-  booth: "액자",
-  cuts: "네 컷",
+  full: "네 컷",
+  booth: "액자 네 컷",
+  cuts: "세로 네 컷",
   strip: "포토부스",
   cover: "매거진",
   cascade: "하루 기록",
@@ -137,7 +138,7 @@ export const light = (hex) => {
 // Look 2 card styles. Theme ids stay the same as schema 1 so older backups keep working.
 export const STYLES = {
   classic: {
-    name: "Paper",
+    name: "화이트",
     family: "paper",
     bg: "#e9e3d5",
     card: "#f8f4ea",
@@ -145,7 +146,7 @@ export const STYLES = {
     look: "warm",
   },
   noir: {
-    name: "Film",
+    name: "필름",
     family: "film",
     bg: "#26272a",
     card: "#111112",
@@ -153,7 +154,7 @@ export const STYLES = {
     look: "mono",
   },
   travel: {
-    name: "Travel",
+    name: "에어메일",
     family: "travel",
     bg: "#c9b896",
     card: "#f6efdf",
@@ -161,7 +162,7 @@ export const STYLES = {
     look: "fade",
   },
   cherry: {
-    name: "Cherry",
+    name: "우표",
     family: "cherry",
     bg: "#7a1c31",
     card: "#fbf4e8",
@@ -237,7 +238,7 @@ export const STYLES = {
     look: "orig",
   },
   gelato: {
-    name: "Gelato",
+    name: "젤라또",
     family: "slim",
     pattern: "plain",
     bg: "#f7d9d3",
@@ -321,7 +322,7 @@ export const STYLES = {
 };
 Object.assign(STYLES, {
   check: {
-    name: "Check",
+    name: "체크",
     family: "check",
     bg: "#a3bdd1",
     card: "#a9ab45",
@@ -329,7 +330,7 @@ Object.assign(STYLES, {
     look: "booth",
   },
   cut: {
-    name: "Black",
+    name: "블랙",
     family: "slim",
     bg: "#d9b9bf",
     card: "#17171a",
@@ -349,7 +350,10 @@ export const THEMES_SHOWN = [
   "cherry",
   "gelato",
 ];
-export const MODES_SHOWN = ["scatter", "stack", "cover", "booth", "cuts"];
+/** Of the three with four photos only the full page is listed; the smaller
+    ones are its variants. */
+export const MODES_SHOWN = ["scatter", "stack", "cover", "full"];
+export const FOURS = { full: "꽉 차게", cuts: "세로 띠", booth: "액자" };
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -369,10 +373,10 @@ export const LOOKS = {
 export const isLook2 = (p) => p.look === 2;
 /** Layouts that print their photos on one shared sheet of paper. */
 export const isCut = (p) =>
-  isLook2(p) && ["strip", "booth", "cuts"].includes(p.motion);
-/** The two that carry one line of writing at the foot of the sheet. */
+  isLook2(p) && ["strip", "full", "booth", "cuts"].includes(p.motion);
+/** The ones that carry one line of writing at the foot of the sheet. */
 export const hasLine = (p) =>
-  isLook2(p) && ["booth", "cuts"].includes(p.motion);
+  isLook2(p) && ["full", "booth", "cuts"].includes(p.motion);
 /** The filter name used when a photo has no filter of its own. */
 export const defaultLook = (p) =>
   p.filter > 0 ? STYLES[p.theme].look : "orig";
@@ -462,7 +466,7 @@ export function createProject(assets = [], extra = {}) {
   };
 }
 export function perScene(p) {
-  if (["grid", "booth", "cuts"].includes(p.motion)) return 4;
+  if (["grid", "full", "booth", "cuts"].includes(p.motion)) return 4;
   if (p.motion === "strip") return isLook2(p) ? 8 : 4;
   if (p.motion === "scatter") return 6;
   if (p.motion === "cover") return 3;
@@ -576,6 +580,23 @@ const rnd = (n) => {
 };
 export const RING = 0.07; // the checked border, by the width inside it
 /** One sheet: two by two in a wide mount, or a long strip of four. */
+/** Photos that fill the page to its edges, with a thin line of paper between.
+    The foot opens only when something is written there. */
+export function fullPage(p, W, H, n) {
+  const m = (STYLES[p.theme].family === "check" ? 0.055 : 0.02) * W,
+    gap = 0.02 * W,
+    foot = p.line ? 0.115 * W : 0,
+    cols = n === 4 ? 2 : 1,
+    rows = Math.ceil(n / cols);
+  return {
+    m,
+    gap,
+    foot,
+    cols,
+    w: (W - 2 * m - gap * (cols - 1)) / cols,
+    h: (H - 2 * m - foot - gap * (rows - 1)) / rows,
+  };
+}
 function onSheet(p, W, H, n, i) {
   const two = p.motion === "booth",
     e = STYLES[p.theme].family === "check" ? RING : 0,
@@ -654,6 +675,17 @@ export function layout2(p, W, H, n, i) {
         all: rows,
         first: row === 0,
       },
+    };
+  }
+  if (p.motion === "full") {
+    const q = fullPage(p, W, H, n);
+    return {
+      w: q.w,
+      h: q.h,
+      x: q.m + q.w / 2 + (i % q.cols) * (q.w + q.gap),
+      y: q.m + q.h / 2 + Math.floor(i / q.cols) * (q.h + q.gap),
+      angle: 0,
+      sheet: { cx: W / 2, cy: H / 2, u: W, e: 0, tall: H / W, full: q },
     };
   }
   if (hasLine(p)) return onSheet(p, W, H, n, i);
@@ -768,7 +800,21 @@ export function cardShape(p, item, strip = false) {
       ? { h: 1.24, box: [0.052, 0.052, 0.896, 0.896], text: 1.138 }
       : { h: 1, box: [0, 0, 1, 1], text: 0 };
   if (strip && hasLine(p)) {
-    const h = p.motion === "booth" ? 1.36 : 0.74;
+    let h = p.motion === "booth" ? 1.36 : 0.74;
+    if (p.motion === "full") {
+      const at = Math.max(
+          0,
+          p.items.findIndex((i) => i.id === item.id),
+        ),
+        [a, b] = RATIOS[p.ratio],
+        q = fullPage(
+          p,
+          1,
+          (b / a) * (1 - (p.head || 0)),
+          clamp(p.items.length - Math.floor(at / 4) * 4, 1, 4),
+        );
+      h = q.h / q.w;
+    }
     return { h, box: [0, 0, 1, h], text: 0 };
   }
   if (strip) return { h: 1.1, box: [0.07, 0.07, 0.86, 0.86], text: 1.02 };

@@ -147,9 +147,16 @@ const { open, photos, assert } = require("./helpers.cjs");
   await tap("undo");
   await t.saved((p) => p.items.length === 5, "undo returns the photo");
   // Card colour, for the whole piece.
-  await t.style("frame");
+  await t.style("theme");
   await page.locator('.sheet [data-a^="tint:"]').nth(3).click();
   await t.saved((p) => p.tint, "card colour");
+  // Another paper comes in its own colour; "photos only" takes the paper away.
+  await tap("theme:gelato");
+  await t.saved((p) => p.theme === "gelato" && !p.tint, "paper as pictured");
+  await tap("frame:0");
+  await t.saved((p) => p.items.every((i) => !i.frame), "photos only");
+  await tap("theme:classic");
+  await t.saved((p) => p.items.every((i) => i.frame), "paper is back");
   // The bar on top of a sheet pulls it down.
   const [gx, gy] = await mid(page.locator(".grip"));
   await swipe([gx, gy], 0, 170);
