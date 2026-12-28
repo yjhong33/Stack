@@ -63,33 +63,6 @@ export const TEMPLATES = [
     },
   },
   {
-    id: "cascade",
-    from: 4,
-    name: "하루 기록",
-    line: "위에서 아래로 이어지는 5장",
-    max: 5,
-    set: {
-      motion: "cascade",
-      seed: 4,
-      background: "#8f9f82",
-      pattern: "sun",
-    },
-  },
-  {
-    id: "grid",
-    from: 0,
-    name: "그리드",
-    line: "깔끔하게 정리한 4장",
-    max: 4,
-    set: {
-      motion: "grid",
-      tilt: 0,
-      ratio: "1:1",
-      background: "#f5f1e8",
-      pattern: "sun",
-    },
-  },
-  {
     id: "booth",
     from: 1,
     name: "체크 액자",

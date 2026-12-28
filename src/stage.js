@@ -3,6 +3,7 @@ import {
   STYLES,
   RATIOS,
   THEMES,
+  THEMES_SHOWN,
   cardShape,
   clamp,
   cropRect,
@@ -27,10 +28,13 @@ import * as pick from "./picker.js";
    photos, captions and stickers are edited directly on it. */
 
 const ACCENT = "#9ab5cd";
-export const THEME_IDS = [
-  ...new Set(["classic", "check", "cut", ...Object.keys(STYLES)]),
-];
-export const themesFor = (p) => (isLook2(p) ? THEME_IDS : Object.keys(THEMES));
+/** The themes on offer, and the piece's own if that is an older one. */
+export const themesFor = (p) =>
+  !isLook2(p)
+    ? Object.keys(THEMES)
+    : THEMES_SHOWN.includes(p.theme)
+      ? THEMES_SHOWN
+      : [p.theme, ...THEMES_SHOWN];
 const ratio = (p) => RATIOS[p.ratio][0] / RATIOS[p.ratio][1];
 const mix = (a, b, k) => a + (b - a) * k;
 

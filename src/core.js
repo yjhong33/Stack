@@ -4,8 +4,8 @@ export const MODES = {
   scatter: "스크랩",
   stack: "스택",
   grid: "그리드",
-  booth: "액자 네 컷",
-  cuts: "세로 네 컷",
+  booth: "액자",
+  cuts: "네 컷",
   strip: "포토부스",
   cover: "매거진",
   cascade: "하루 기록",
@@ -329,7 +329,7 @@ Object.assign(STYLES, {
     look: "booth",
   },
   cut: {
-    name: "Four Cut",
+    name: "Black",
     family: "slim",
     bg: "#d9b9bf",
     card: "#17171a",
@@ -337,6 +337,19 @@ Object.assign(STYLES, {
     look: "orig",
   },
 });
+/** On offer, each unlike the others at a glance. The rest differ only in the
+    colour of their writing or repeat another tab; they are kept because pieces
+    made with them must still open as they were. */
+export const THEMES_SHOWN = [
+  "classic",
+  "cut",
+  "noir",
+  "check",
+  "travel",
+  "cherry",
+  "gelato",
+];
+export const MODES_SHOWN = ["scatter", "stack", "cover", "booth", "cuts"];
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {

@@ -3,6 +3,7 @@ import {
   STYLES,
   LOOKS,
   MODES,
+  MODES_SHOWN,
   BACKGROUNDS,
   PATTERNS,
   TINTS,
@@ -116,13 +117,13 @@ export const today = (d = new Date()) =>
 /** Templates by column, so that both sides of the feed end level. */
 const COLUMNS = {
   2: [
-    [0, 7, 3, 5],
-    [1, 6, 2, 4],
+    [0, 5, 2],
+    [1, 4, 3],
   ],
   3: [
-    [0, 6],
-    [7, 1, 5],
-    [4, 3, 2],
+    [0, 2],
+    [1, 4],
+    [5, 3],
   ],
 };
 function home() {
@@ -654,20 +655,19 @@ function low() {
       return [
         "레이아웃",
         thumbs(
-          Object.keys(MODES)
-            .filter((m) =>
-              look2
-                ? !HIDDEN_MODES.includes(m) || m === p.motion
-                : OLD_MODES.includes(m),
-            )
-            .map((m) => ({
-              a: "motion:" + m,
-              t: "layout|" + m,
-              w: 50,
-              h: 72,
-              name: MODES[m],
-              on: p.motion === m,
-            })),
+          (look2
+            ? MODES_SHOWN.includes(p.motion)
+              ? MODES_SHOWN
+              : [p.motion, ...MODES_SHOWN]
+            : OLD_MODES
+          ).map((m) => ({
+            a: "motion:" + m,
+            t: "layout|" + m,
+            w: 50,
+            h: 72,
+            name: MODES[m],
+            on: p.motion === m,
+          })),
         ) +
           `<div class="both">${
             look2 && p.motion !== "strip"
@@ -885,8 +885,6 @@ function low() {
   }
   return null;
 }
-/** No longer offered; pieces made with them keep them. */
-const HIDDEN_MODES = ["strip", "wall"];
 const OLD_MODES = ["scatter", "stack", "grid", "strip"];
 function output() {
   const o = S.out,

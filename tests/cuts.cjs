@@ -90,6 +90,50 @@ const fs = require("node:fs"),
   await tap("download");
   await (await file).saveAs("review/cuts-saved.png");
   assert.ok(fs.statSync("review/cuts-saved.png").size > 50000);
+  await tap("shut");
+
+  // A piece in a theme and layout no longer on offer opens as it was. Both
+  // stand first in their lists, only for this piece.
+  const names = (pre) =>
+    page
+      .locator(`.sheet [data-a^="${pre}:"]`)
+      .evaluateAll((l) => l.map((e) => e.dataset.a.split(":")[1]));
+  await tap("back");
+  await page.evaluate(
+    () =>
+      new Promise((ok, no) => {
+        const r = indexedDB.open("stack-app");
+        r.onerror = no;
+        r.onsuccess = () => {
+          const s = r.result
+              .transaction("projects", "readwrite")
+              .objectStore("projects"),
+            all = s.getAll();
+          all.onsuccess = () => {
+            const p = all.result[0];
+            Object.assign(p, { theme: "cafe", motion: "cascade" });
+            s.put(p).onsuccess = () => {
+              r.result.close();
+              ok();
+            };
+          };
+        };
+      }),
+  );
+  await page.reload();
+  await page.waitForSelector(".home");
+  await tap("go:library");
+  await page.locator('.works [data-a^="open:"]').first().click();
+  await t.ready();
+  await t.style("theme");
+  assert.deepEqual((await names("theme")).slice(0, 2), ["cafe", "classic"]);
+  assert.equal((await names("theme")).length, 8);
+  await tap("tab:layout");
+  assert.deepEqual((await names("motion")).slice(0, 2), ["cascade", "scatter"]);
+  await tap("tab:theme");
+  await tap("theme:noir");
+  await t.saved((p) => p.theme === "noir" && p.motion === "cascade", "changed");
+  assert.equal((await names("theme")).length, 7);
   t.clean();
   await t.browser.close();
   console.log("four-photo templates: PASS");

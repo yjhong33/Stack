@@ -67,12 +67,12 @@ const probe = (file) =>
   await tap("redo");
   assert.equal(await t.picture(), film);
   await t.style("layout");
-  await tap("motion:grid");
+  await tap("motion:cover");
   await tap("tab:ratio");
   await tap("ratio:4:5");
   await tap("shut");
   p = await t.saved(
-    (p) => p.motion === "grid" && p.ratio !== "9:16" && p.theme === "noir",
+    (p) => p.motion === "cover" && p.ratio !== "9:16" && p.theme === "noir",
     "edited",
   );
 
