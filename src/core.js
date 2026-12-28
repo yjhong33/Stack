@@ -114,8 +114,9 @@ export const TINTS = {
   "#17171a": "블랙",
 };
 export const PATTERNS = {
-  sun: "햇살",
+  none: "없음",
   photo: "내 사진",
+  sun: "햇살",
   plain: "종이",
   stripe: "스트라이프",
   check: "체크",
@@ -402,11 +403,14 @@ export function filterFor(p, item) {
 }
 export const fontFor = (p, item) => item.font || p.font;
 export const captionFor = (p, item) => item.caption || p.caption || "";
+/** The photo behind the prints: one chosen for it, or else the first. */
+export const backOf = (p) => p.back || p.items[0]?.assetId;
 export function assetIds(p) {
   return [
     ...new Set(
       [
         ...p.items.map((i) => i.assetId),
+        p.back,
         ...(p.stickers || []).map((s) => s.assetId),
         ...p.items.flatMap((i) => (i.stickers || []).map((s) => s.assetId)),
       ].filter(Boolean),
@@ -917,7 +921,10 @@ export function safeProject(p) {
   if (
     (p.background && !HEX.test(p.background)) ||
     (p.pattern && !Object.hasOwn(PATTERNS, p.pattern)) ||
-    (p.under && !Object.hasOwn(PATTERNS, p.under))
+    (p.under && !Object.hasOwn(PATTERNS, p.under)) ||
+    (p.back !== undefined &&
+      (typeof p.back !== "string" || !p.back || p.back.length > 120)) ||
+    (p.clear !== undefined && typeof p.clear !== "boolean")
   )
     throw Error("배경 정보가 올바르지 않아요.");
   const within = (v, a, b) =>

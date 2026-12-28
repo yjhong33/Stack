@@ -13,6 +13,7 @@ import {
   timeline,
   isLook2,
   isCut,
+  backOf,
   isFull,
   hasLine,
   defaultLook,
@@ -407,7 +408,9 @@ const th = (n, on, label, action) =>
     `data-key="i${S.p.items[n].id}" aria-label="${label}" ${on ? 'aria-current="true"' : ""}`,
   );
 const groundOf = (p) =>
-  p.background || (isLook2(p) ? STYLES[p.theme].bg : THEMES[p.theme].paper);
+  (p.pattern === "none" && "#ffffff") ||
+  p.background ||
+  (isLook2(p) ? STYLES[p.theme].bg : THEMES[p.theme].paper);
 const swatch = (a, color, name, on) =>
   btn(
     a,
@@ -825,9 +828,50 @@ function low() {
         ];
       const c = groundOf(p),
         now = p.pattern || (look2 && STYLES[p.theme].pattern) || "";
+      const kind = now === "none" || now === "photo" ? now : "color",
+        kinds = look2
+          ? seg(
+              [
+                ["ground:none", "없음", kind === "none"],
+                ["ground:color", "색과 무늬", kind === "color"],
+                ["ground:photo", "내 사진", kind === "photo"],
+              ],
+              "배경 종류",
+            )
+          : "";
+      if (kind === "none")
+        return [
+          "배경",
+          `${kinds}<p class="note gap">무늬 없이 하얀 바탕에 사진만 남겨요</p>`,
+        ];
+      if (kind === "photo") {
+        const back = backOf(p),
+          ids = [...new Set([p.back, ...p.items.map((i) => i.assetId)])].filter(
+            Boolean,
+          );
+        return [
+          "배경",
+          `${kinds}<div class="papers backs">${btn("back-file", `<span class="from">${icon("picture")}</span>사진첩`, "", 'aria-label="사진첩에서 배경 사진 고르기"')}${ids
+            .map((id, n) =>
+              btn(
+                "behind:" + id,
+                `<span>${cv("back|" + id, 52, 64)}</span>`,
+                "",
+                `aria-label="${n + 1}번째 사진을 배경으로" ${pressed(back === id)}`,
+              ),
+            )
+            .join("")}</div>${seg(
+            [
+              ["clear:0", "흐리게", !p.clear],
+              ["clear:1", "선명하게", !!p.clear],
+            ],
+            "배경 사진 보기",
+          )}`,
+        ];
+      }
       return [
         "배경",
-        `<div class="swatches">${Object.entries(BACKGROUNDS)
+        `${kinds}<div class="swatches">${Object.entries(BACKGROUNDS)
           .map(([v, name]) =>
             swatch(
               "background:" + v,
@@ -841,6 +885,7 @@ function low() {
           )}${custom("ground", c, p.background && !(p.background in BACKGROUNDS))}</div>${
           look2
             ? `<div class="papers">${Object.entries(PATTERNS)
+                .filter(([id]) => id !== "none" && id !== "photo")
                 .map(([id, name]) =>
                   btn(
                     "pattern:" + id,

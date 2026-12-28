@@ -93,6 +93,8 @@ test("work and backups from before the redesign still validate, bad new fields d
   assert.doesNotThrow(() => safeProject(clone(now)));
   for (const damage of [
     (p) => (p.line = "가".repeat(81)),
+    (p) => (p.back = 3),
+    (p) => (p.clear = "yes"),
     (p) => (p.line = 3),
     (p) => (p.look = 3),
     (p) => (p.items[0].filter = "url(#x)"),

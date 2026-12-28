@@ -8,19 +8,21 @@ const encode = (b) =>
     r.onerror = () => reject(r.error);
     r.readAsDataURL(b);
   });
-export async function backupAll() {
+/** `built` finds the example photos, which are part of the app, not stored. */
+export async function backupAll(built = () => null) {
   const projects = await listProjects(),
     ids = new Set(projects.flatMap((p) => assetIds(p))),
     assets = [];
   let total = 0;
   for (const id of ids) {
-    const a = await getAsset(id);
-    if (!a) throw Error("원본이 없는 작업이 있어요.");
+    const a = (await getAsset(id)) || built(id);
+    if (!a?.blob) throw Error("원본이 없는 작업이 있어요.");
     total += a.blob.size + (a.preview?.size || 0) + (a.displayBlob?.size || 0);
     if (total > 80 * 1024 * 1024)
       throw Error("한 번에 백업할 수 있는 사진은 80MB까지예요.");
     assets.push({
       ...a,
+      sample: undefined,
       blob: await encode(a.blob),
       displayBlob: a.displayBlob ? await encode(a.displayBlob) : undefined,
       preview: await encode(a.preview),
@@ -94,6 +96,7 @@ export async function restoreBackup(file) {
       throw Error("백업에 필요한 사진이 빠져 있어요.");
     return {
       ...p,
+      ...(p.back ? { back: map.get(p.back) } : {}),
       id: crypto.randomUUID(),
       title: p.title + " (복원)",
       stickers: (p.stickers || []).map((s) => ({

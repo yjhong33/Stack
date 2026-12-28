@@ -567,10 +567,13 @@ function showTones() {
 const setGround = (v, opts) =>
   app.edit((p) => {
     p.background = v;
-    if (p.pattern === "photo") p.pattern = "sun";
+    if (["photo", "none"].includes(p.pattern)) p.pattern = "sun";
   }, opts);
 /** A tap on the background moves on to the next colour. */
 app.nextColor = () => {
+  // With a photo or nothing behind, a tap must not throw that choice away.
+  if (isLook2(S.p) && ["photo", "none"].includes(S.p.pattern))
+    return app.open("bg");
   const list = Object.keys(BACKGROUNDS).slice(1),
     at = list.indexOf(S.p.background),
     next = list[(at + 1) % list.length];
@@ -653,7 +656,9 @@ function addWords() {
     font: S.lastFont || "tail",
     style: "plain",
     color:
-      card || light(S.p.background || STYLES[S.p.theme]?.bg || "#eeeeee") > 0.55
+      card ||
+      S.p.pattern === "none" ||
+      light(S.p.background || STYLES[S.p.theme]?.bg || "#eeeeee") > 0.55
         ? "#231d1a"
         : "#fffdf8",
     size: card ? 0.13 : 0.1,
@@ -778,6 +783,30 @@ $("#upload").addEventListener("change", async (e) => {
   } finally {
     aborter = null;
   }
+});
+/** A photo only for the page behind the prints. */
+async function importBack(file) {
+  if (!file) return;
+  app.toast("사진을 불러오는 중이에요");
+  const id = S.p?.id,
+    { assets, errors } = await importPhotos([file]);
+  if (errors.length) throw Error(errors[0]);
+  if (S.p?.id !== id) return;
+  const [a] = assets;
+  S.assets.set(a.id, a);
+  pending.push(a);
+  app.edit((p) => {
+    p.back = a.id;
+    p.pattern = "photo";
+    p.clear = true;
+  });
+  prepare(S.p);
+  app.toast("배경을 바꿨어요", true);
+}
+$("#back-upload").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  await importBack(f).catch(showError);
 });
 $("#sticker-upload").addEventListener("change", async (e) => {
   const f = e.target.files[0];
@@ -1172,6 +1201,25 @@ const actions = {
     app.toast("새 디자인으로 바꿨어요", true);
   },
   background: (v) => setGround(v),
+  /** Nothing, colour and pattern, or a photo behind the prints. */
+  ground: (v) => {
+    const was = S.p.pattern;
+    if (was && !["photo", "none"].includes(was)) S.wasPattern = was;
+    app.edit((p) => (p.pattern = v === "color" ? S.wasPattern || "sun" : v));
+    prepare(S.p);
+  },
+  behind: (v) => {
+    app.edit((p) => {
+      p.pattern = "photo";
+      p.back = v;
+    });
+    prepare(S.p);
+  },
+  "back-file": () => $("#back-upload").click(),
+  clear: (v) => {
+    app.edit((p) => (p.clear = v === "1"));
+    prepare(S.p);
+  },
   frame: (v) => app.edit((p) => scope(p).forEach((i) => (i.frame = v === "1"))),
   look: (v) =>
     app.edit((p) =>
@@ -1256,7 +1304,9 @@ const actions = {
     }
   },
   backup: async () => {
-    const blob = await waiting("백업하는 중이에요", backupAll),
+    const blob = await waiting("백업하는 중이에요", () =>
+        backupAll((id) => S.assets.get(id)),
+      ),
       name = `Stack-backup-${new Date().toISOString().slice(0, 10)}.json`;
     if (isNative()) await actions.shareBackup(blob, name);
     else {
@@ -1335,8 +1385,7 @@ root.addEventListener("input", (e) => {
       stage.tune((s) => (s.text = text), { key: "words" + S.sel, quiet: true });
   } else if (t.dataset.i === "ink") actions.color(t.value);
   else if (t.dataset.i === "tint") setTint(t.value);
-  else if (t.dataset.i === "ground")
-    app.edit((p) => (p.background = t.value), { key: "ground" });
+  else if (t.dataset.i === "ground") setGround(t.value, { key: "ground" });
 });
 root.addEventListener("change", (e) => {
   if (e.target.dataset.i === "month")

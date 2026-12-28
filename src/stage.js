@@ -129,6 +129,8 @@ const toneOf = (p) =>
     p.theme,
     p.background,
     p.pattern,
+    p.back,
+    p.clear,
     p.tint,
     S.scene,
     ...p.items.map((i) => [i.tint, i.filter, i.frame].join("/")),
@@ -611,7 +613,15 @@ function mini(c, kind, a, W, H) {
     dress(q, a);
     q.stickers = [];
     drawScene(c, q, W, H, preview);
-  } else if (kind === "paper")
+  } else if (kind === "back")
+    c.drawImage(
+      preview.ground({ ...p, pattern: "photo", back: a }, W * 2, H * 2),
+      0,
+      0,
+      W,
+      H,
+    );
+  else if (kind === "paper")
     c.drawImage(
       preview.ground({ ...p, pattern: a, motion: "scatter" }, W * 2, H * 2),
       0,

@@ -86,9 +86,27 @@ const fs = require("node:fs"),
 
   // A colour chosen for the background is seen: the photo behind goes away.
   await tap("sheet:bg");
+  await tap("ground:color");
   await page.locator('.sheet [data-a^="background:#"]').first().click();
   await t.saved((p) => p.pattern !== "photo" && p.background, "colour behind");
-  await tap("pattern:photo");
+  // No background at all, then one from the photo library.
+  await tap("ground:none");
+  await t.saved((p) => p.pattern === "none", "no background");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "review/ground-none.png" });
+  await tap("ground:color");
+  await t.saved((p) => !["none", "photo"].includes(p.pattern), "and back");
+  await tap("ground:photo");
+  await page.setInputFiles("#back-upload", (await photos(page, [""]))[0]);
+  p = await t.saved((p) => p.pattern === "photo" && p.back, "own background");
+  assert.equal(p.clear, true);
+  assert.ok(!p.items.some((i) => i.assetId === p.back));
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "review/ground-photo.png" });
+  await tap("clear:0");
+  await t.saved((p) => p.clear === false, "soft");
+  await tap("undo");
+  await t.saved((p) => p.clear === true, "clear again");
   await tap("shut");
 
   // The black film print, from the layouts, keeps photos and writing.

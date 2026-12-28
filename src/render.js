@@ -9,6 +9,7 @@ import {
   place,
   isLook2,
   isCut,
+  backOf,
   RING,
   filterFor,
   fontFor,
@@ -554,8 +555,16 @@ function pattern(c, id, bg, W, H) {
     c.stroke();
   } else specks(c, W, H, soft, 700, Math.max(1, W / 360));
 }
-/** One's own photo behind everything, soft and a little darker. */
-function behind(c, source, W, H) {
+/** One's own photo behind everything: as it is, or soft and a little darker. */
+function behind(c, source, W, H, clear) {
+  if (clear) {
+    const q = Math.max(W / source.width, H / source.height),
+      w = source.width * q,
+      h = source.height * q;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(source, (W - w) / 2, (H - h) / 2, w, h);
+    return;
+  }
   const w = 96,
     h = Math.round((w * H) / W),
     small = makeCanvas(w, h),
@@ -589,7 +598,12 @@ function drawGround(c, p, W, H, source) {
   const s = STYLES[p.theme],
     dot = Math.max(1, u * 3),
     paperId = p.pattern || s.pattern;
-  if (paperId === "photo" && source) return behind(c, source, W, H);
+  if (paperId === "photo" && source) return behind(c, source, W, H, p.clear);
+  if (paperId === "none") {
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, W, H);
+    return;
+  }
   if (paperId) return pattern(c, paperId, p.background || s.bg, W, H);
   c.fillStyle = p.background || s.bg;
   c.fillRect(0, 0, W, H);
@@ -924,6 +938,7 @@ export function createPreview(getAsset, onReady) {
     grounds = new Tiles(6e6),
     loading = new Map();
   let sharp = null, // one larger photo for the opened card
+    back = null, // and one for the page behind, when it is shown clearly
     closed = false;
   const letters = (p) => {
     const missing = fontsOf(p).filter((id) => !fontReady(id));
@@ -951,6 +966,18 @@ export function createPreview(getAsset, onReady) {
       );
     return loading.get(id);
   };
+  const enlarge = async (id) => {
+    if (!id || back?.id === id) return;
+    if (back?.canvas) free(back.canvas);
+    const mine = (back = { id, canvas: null });
+    try {
+      const a = await getAsset(id),
+        canvas = a?.blob && (await toCanvas(a.displayBlob || a.blob, 1600));
+      if (closed || back !== mine) return canvas && free(canvas);
+      mine.canvas = canvas || null;
+      onReady();
+    } catch {} // The smaller copy is shown instead.
+  };
   const source = (p, item) => {
     const big = sharp?.id === item.assetId ? sharp.canvas : null,
       raw = big || photos.get(item.assetId),
@@ -966,11 +993,11 @@ export function createPreview(getAsset, onReady) {
     images,
     letters,
     ground(p, W, H) {
-      const id = p.pattern === "photo" && p.items[0]?.assetId,
-        source = id && photos.get(id);
+      const id = p.pattern === "photo" && backOf(p),
+        source = id && ((back?.id === id && back.canvas) || photos.get(id));
       return grounds.get(
         [
-          source ? id : "",
+          source ? `${id}|${source.width}|${!!p.clear}` : "",
           p.look,
           p.theme,
           p.background,
@@ -1017,6 +1044,7 @@ export function createPreview(getAsset, onReady) {
     /** Loads everything a project shows. Resolves when all photos are ready. */
     prepare(p) {
       letters(p);
+      if (p.pattern === "photo" && p.clear) enlarge(backOf(p));
       const stickers = new Set(
         [...(p.stickers || []), ...p.items.flatMap((i) => i.stickers || [])]
           .map((s) => s.assetId)
@@ -1054,6 +1082,8 @@ export function createPreview(getAsset, onReady) {
       for (const t of [filtered, tiles, grounds]) t.clear();
       if (sharp) free(sharp.canvas);
       sharp = null;
+      if (back?.canvas) free(back.canvas);
+      back = null;
       api.wanted = null;
     },
     close() {
@@ -1120,8 +1150,13 @@ export async function createSession(
       }
     let back = null;
     if (p.pattern === "photo") {
-      const asset = await getAsset(p.items[0].assetId);
-      back = await toCanvas(asset.displayBlob || asset.blob, 640);
+      const asset = await getAsset(backOf(p));
+      if (!asset?.blob)
+        throw Error("배경 사진을 찾을 수 없어요. 다른 배경을 골라 주세요.");
+      back = await toCanvas(
+        asset.displayBlob || asset.blob,
+        p.clear ? 2400 : 640,
+      );
     }
     const assets = {
       images,
