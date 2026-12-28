@@ -174,12 +174,12 @@ function checks(c, x, y, w, h, q, ink) {
   for (let i = 2; i < ny - 1; i += 2)
     for (const v of [x, x + w - q]) c.fillRect(v, y + i * qy, q, qy);
 }
-/** The person's own line on a full page: under a strip, above two by two, or
-    in the step. Without one the page is only paper and photos. */
+/** The person's own line on a full page: above two by two, or in the
+    step. Without one the page is only paper and photos. */
 function printed(c, p, q, u, h, ink) {
   if (!p.line) return;
-  const wide = q.step ? q.w * 0.96 : q.strip ? q.w : u - 2 * q.left;
-  let f = u * (q.step ? 0.058 : q.strip ? 0.056 : 0.072);
+  const wide = q.step ? q.w * 0.96 : u - 2 * q.left;
+  let f = u * (q.step ? 0.058 : 0.072);
   do {
     c.font = fontCSS(p.font, f);
     f *= 0.95;
@@ -189,13 +189,7 @@ function printed(c, p, q, u, h, ink) {
   c.textAlign = q.step ? "left" : "center";
   if (q.step)
     c.fillText(p.line, q.left + q.w + q.gap, q.top + q.step / 2, wide);
-  else
-    c.fillText(
-      p.line,
-      u / 2,
-      q.strip ? h - q.foot / 2 : q.top - u * 0.085,
-      wide,
-    );
+  else c.fillText(p.line, u / 2, q.top - u * 0.085, wide);
 }
 /** The paper that several photos are printed on, with its line of writing. */
 function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
@@ -211,7 +205,7 @@ function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {
   c.fillStyle = card;
   c.fillRect(-q, -q, u + 2 * q, h + 2 * q);
   c.restore();
-  if (full && !full.strip && STYLES[p.theme].family === "check")
+  if (full && STYLES[p.theme].family === "check")
     checks(c, 0, 0, u, h, u * 0.05, STYLES[p.theme].ink);
   if (q) checks(c, -q, -q, u + 2 * q, h + 2 * q, q, STYLES[p.theme].ink);
   paper(c, u, h, 0.16, u / 420);

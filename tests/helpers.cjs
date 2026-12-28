@@ -138,7 +138,7 @@ async function open(options = {}) {
         ({
           single: "one",
           tall: "four",
-          step: "four",
+          black: "four",
         }[id] || "many"),
     );
     chosen = Number(

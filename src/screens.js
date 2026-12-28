@@ -791,7 +791,7 @@ function low() {
               t: "dress|" + t,
               w: Math.round((78 * a) / b),
               h: 78,
-              name: t === "mount" ? "체크 액자" : STYLES[t].name,
+              name: { mount: "체크 액자", noir: "흑백" }[t] || STYLES[t].name,
               on: t === "mount" ? mount : p.theme === t && !mount,
             })),
           ) + tints(p.tint || ""),

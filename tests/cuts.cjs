@@ -49,6 +49,8 @@ const fs = require("node:fs"),
   await tap("theme:cut");
   p = await t.saved((p) => p.theme === "cut" && p.motion === "tall", "back");
   assert.equal(p.stickers.length, 0);
+  assert.equal(p.pattern, "sun", "the ground comes back");
+  assert.equal(p.background, "#a3bdd1");
   await tap("theme:mount");
   p = await t.saved((p) => p.motion === "booth", "mount again");
   await tap("shut");

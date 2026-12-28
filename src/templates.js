@@ -63,14 +63,14 @@ export const TEMPLATES = [
     },
   },
   {
-    id: "step",
+    id: "black",
     from: 4,
     name: "블랙 네 컷",
-    line: "검은 필름 종이에 엇갈려 놓인 네 컷",
+    line: "검은 띠에 이어진 흑백 사진 네 장",
     max: 4,
     set: {
-      motion: "step",
-      theme: "cut",
+      motion: "tall",
+      theme: "noir",
       font: "serif",
       background: "#d9b9bf",
       pattern: "sun",
@@ -80,10 +80,11 @@ export const TEMPLATES = [
     id: "tall",
     from: 1,
     name: "세로 네 컷",
-    line: "사진 네 장이 한 줄로 이어진 긴 띠",
+    line: "하얀 띠에 이어진 사진 네 장",
     max: 4,
     set: {
       motion: "tall",
+      tint: "#fffdf8",
       font: "serif",
       background: "#a3bdd1",
       pattern: "sun",
@@ -100,18 +101,25 @@ const SCRAPS = [
 export function dress(p, paper) {
   delete p.tint;
   if (paper === "mount") {
-    if (p.motion !== "booth") p.page = p.motion;
+    if (p.motion !== "booth") {
+      p.page = p.motion;
+      p.under = p.pattern || "";
+    }
     p.motion = "booth";
     p.theme = "check";
     p.pattern = "photo";
-    p.background = "";
     if (!p.stickers.length) p.stickers = structuredClone(SCRAPS);
     return;
   }
   p.theme = paper;
+  // Photo booth paper is plain white.
+  if (paper === "classic") p.tint = "#fffdf8";
   if (p.motion !== "booth") return;
   p.motion = p.page || "tall";
+  // The colour behind comes back too, unless another was chosen meanwhile.
+  if (p.pattern === "photo" && p.under !== undefined) p.pattern = p.under;
   delete p.page;
+  delete p.under;
   // The scraps belong to the mount, unless something else was written there.
   p.stickers = p.stickers.filter(
     (s) => !SCRAPS.some((q) => q.id === s.id && q.text === s.text),

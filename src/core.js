@@ -362,7 +362,7 @@ export const FOURS = {
   booth: "액자",
 };
 /** Four photos on a page that is itself the paper. */
-export const isFull = (p) => ["full", "tall", "step"].includes(p.motion);
+export const isFull = (p) => ["full", "step"].includes(p.motion);
 export const LOOKS = {
   orig: { name: "원본", filter: "" },
   warm: {
@@ -590,20 +590,18 @@ const rnd = (n) => {
   return (v - Math.floor(v)) * 2 - 1;
 };
 export const RING = 0.07; // the checked border, by the width inside it
-/** Four photos as a photo booth prints them, the page being the paper itself.
-    `tall`: one long strip. `full`: two by two. `step`: two by two with the
+/** Four photos two by two, the page being the paper itself. `step` has the
     right column lower. Nothing is written until the person writes it. */
 export function fullPage(p, W, H, n) {
-  const strip = p.motion === "tall",
-    two = n === 4 && !strip,
+  const two = n === 4,
     step = two && p.motion === "step" ? 0.105 * W : 0,
     cols = two ? 2 : 1,
     rows = Math.ceil(n / cols),
-    gap = 0.016 * W;
-  let left = 0.075 * W,
-    w = (W - 2 * left - gap * (cols - 1)) / cols,
-    top = (strip ? 0.06 : step ? 0.085 : p.line ? 0.175 : 0.085) * W,
-    foot = (strip ? (p.line ? 0.14 : 0.06) : 0.09) * W,
+    gap = 0.016 * W,
+    left = 0.075 * W,
+    w = (W - 2 * left - gap * (cols - 1)) / cols;
+  let top = (step || !p.line ? 0.085 : 0.175) * W,
+    foot = 0.09 * W,
     h = (H - top - foot - step - gap * (rows - 1)) / rows;
   // Paper takes what is left of a very long page, so photos keep their shape.
   const spare = two ? (h - w * 1.62) * rows : 0;
@@ -612,30 +610,29 @@ export function fullPage(p, W, H, n) {
     top += spare * 0.45;
     foot += spare * 0.55;
   }
-  if (strip) {
-    // Close to the shape of a negative, in the middle of the paper.
-    w = clamp(h * 1.75, W * 0.5, W * 0.72);
-    left = (W - w) / 2;
-  }
-  return { left, top, foot, gap, cols, rows, w, h, step, strip };
+  return { left, top, foot, gap, cols, rows, w, h, step };
 }
-/** One sheet: two by two in a wide mount, or a long strip of four. */
+/** Height of a photo by its width, on one sheet. */
+const SHEET_PHOTO = { booth: 1.36, cuts: 0.74, tall: 0.56 };
+/** One sheet: two by two in a wide mount, or a long strip of four. `tall` is
+    the strip of a photo booth: slim, even paper and an empty foot. */
 function onSheet(p, W, H, n, i) {
   const two = p.motion === "booth",
+    slim = p.motion === "tall",
     e = STYLES[p.theme].family === "check" ? RING : 0,
     cols = two && n > 1 ? 2 : 1,
     rows = Math.ceil(n / cols),
-    gap = two ? 0.016 : 0.04,
-    block = two ? 0.74 : 0.86,
+    gap = two ? 0.016 : slim ? 0.053 : 0.04,
+    block = two ? 0.74 : slim ? 0.88 : 0.86,
     cw = (block - gap * (cols - 1)) / cols,
-    ch = cw * (two ? 1.36 : 0.74),
+    ch = cw * SHEET_PHOTO[p.motion],
     top = two ? 0.15 : 0.07,
     tall = top + rows * ch + (rows - 1) * gap + (two ? 0.21 : 0.27),
     u = Math.min(
-      (W * (two ? 0.78 : n === 1 ? 0.74 : 0.56)) / (1 + 2 * e),
-      (H * (two ? 0.72 : 0.9)) / (tall + 2 * e),
+      (W * (two ? 0.78 : n === 1 ? 0.74 : slim ? 0.72 : 0.56)) / (1 + 2 * e),
+      (H * (two ? 0.72 : slim ? 0.94 : 0.9)) / (tall + 2 * e),
     ),
-    angle = (two ? 0.045 : -0.035) * (p.tilt ?? 1),
+    angle = p.tilt < 0.5 ? 0 : (two ? 0.045 : -0.035) * (p.tilt ?? 1),
     row = Math.floor(i / cols),
     last = Math.min(cols, n - row * cols),
     dx = ((i % cols) - (last - 1) / 2) * (cw + gap) * u,
@@ -827,7 +824,7 @@ export function cardShape(p, item, strip = false) {
       ? { h: 1.24, box: [0.052, 0.052, 0.896, 0.896], text: 1.138 }
       : { h: 1, box: [0, 0, 1, 1], text: 0 };
   if (strip && hasLine(p)) {
-    let h = p.motion === "booth" ? 1.36 : 0.74;
+    let h = SHEET_PHOTO[p.motion];
     if (isFull(p)) {
       const at = Math.max(
           0,
@@ -919,7 +916,8 @@ export function safeProject(p) {
     throw Error("작업 설정이 올바르지 않아요.");
   if (
     (p.background && !HEX.test(p.background)) ||
-    (p.pattern && !Object.hasOwn(PATTERNS, p.pattern))
+    (p.pattern && !Object.hasOwn(PATTERNS, p.pattern)) ||
+    (p.under && !Object.hasOwn(PATTERNS, p.under))
   )
     throw Error("배경 정보가 올바르지 않아요.");
   const within = (v, a, b) =>

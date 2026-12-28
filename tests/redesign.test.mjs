@@ -68,7 +68,7 @@ test("a shared sheet stays inside the picture, however it leans", () => {
     [1080, 1350, "4:5"],
     [1080, 1080, "1:1"],
   ])
-    for (const motion of ["booth", "cuts"])
+    for (const motion of ["booth", "cuts", "tall"])
       for (const theme of ["check", "cut"])
         for (const tilt of [0, 1, 2])
           for (let n = 1; n <= 4; n++) {
