@@ -182,7 +182,7 @@ function checks(c, x, y, w, h, q, ink) {
 function printed(c, p, q, u, h, ink) {
   if (!p.line) return;
   const wide = q.step ? q.w * 0.96 : u - 2 * q.left;
-  let f = u * (q.step ? 0.058 : 0.072);
+  let f = q.step ? u * 0.058 : Math.min(u * 0.072, q.top * 0.58);
   do {
     c.font = fontCSS(p.font, f);
     f *= 0.95;
@@ -192,7 +192,7 @@ function printed(c, p, q, u, h, ink) {
   c.textAlign = q.step ? "left" : "center";
   if (q.step)
     c.fillText(p.line, q.left + q.w + q.gap, q.top + q.step / 2, wide);
-  else c.fillText(p.line, u / 2, q.top - u * 0.068, wide);
+  else c.fillText(p.line, u / 2, Math.max(q.top / 2, q.top - u * 0.068), wide);
 }
 /** The paper that several photos are printed on, with its line of writing. */
 function drawSheet(c, p, { cx, cy, u, e, tall, film, full }, angle, W) {

@@ -27,6 +27,7 @@ const project = (n = 6, extra = {}) =>
 test("1 to 24 photos stay inside the picture in every layout, theme and ratio", () => {
   const sizes = {
     "9:16": [1080, 1920],
+    "2:3": [1080, 1620],
     "4:5": [1080, 1350],
     "1:1": [1080, 1080],
   };
@@ -65,6 +66,7 @@ test("1 to 24 photos stay inside the picture in every layout, theme and ratio", 
 test("a shared sheet stays inside the picture, however it leans", () => {
   for (const [W, H, ratio] of [
     [1080, 1920, "9:16"],
+    [1080, 1620, "2:3"],
     [1080, 1350, "4:5"],
     [1080, 1080, "1:1"],
   ])

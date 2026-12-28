@@ -56,6 +56,7 @@ export const TEMPLATES = [
     max: 4,
     set: {
       motion: "full",
+      ratio: "2:3",
       tint: "#fffdf8",
       font: "serif",
       background: "#a3bdd1",

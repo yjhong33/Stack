@@ -497,8 +497,13 @@ function edit() {
     ? `<div class="bin glass ${S.binning ? "on" : ""}" data-key="bin">${icon("trash", 22)}<span>${S.binning ? "놓으면 삭제돼요" : "여기로 끌어 삭제"}</span></div>`
     : foc && !S.sheet && !sel
       ? moved(p.items[S.focus])
-        ? btn("crop-reset", "처음 위치로", "how glass", 'data-key="how"')
-        : '<p class="how glass" data-key="how">끌어서 위치, 두 손가락으로 크기</p>'
+        ? btn(
+            "crop-reset",
+            "처음 상태로 되돌리기",
+            "how glass",
+            'data-key="how"',
+          )
+        : '<p class="how glass" data-key="how">사진을 움직여 원하는 위치에 맞춰 보세요<br>두 손가락을 벌리거나 오므리면 크기가 바뀌어요</p>'
       : foc || S.sheet || S.playing || sel
         ? ""
         : S.tones
@@ -741,6 +746,7 @@ function low() {
         thumbs(
           Object.entries({
             "9:16": ["스토리", 54],
+            "2:3": ["인화지", 64],
             "4:5": ["피드", 77],
             "1:1": ["정사각", 96],
           }).map(([id, [name, w]]) => ({

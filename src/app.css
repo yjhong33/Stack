@@ -2068,14 +2068,19 @@ img:not([src]) {
   margin: 0;
   padding: 0 18px;
   min-height: 44px;
-  display: flex;
+  max-width: calc(100% - 24px);
+  width: max-content;
+  display: grid;
   align-items: center;
   border-radius: 22px;
-  white-space: nowrap;
+  text-align: center;
+  word-break: keep-all;
+  line-height: 1.5;
   font-size: min(0.875rem, 17px);
   font-weight: 600;
 }
 p.how {
+  padding-block: 9px;
   pointer-events: none;
 }
 .papers.backs {

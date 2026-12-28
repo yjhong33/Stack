@@ -1156,6 +1156,9 @@ const actions = {
     app.edit((p) => {
       if (p.motion === "booth" && p.theme === "check" && FOURS[v])
         dress(p, v === "step" ? "cut" : "classic");
+      // The large page is photo paper; the others fill the screen.
+      if (v === "full" && p.ratio === "9:16") p.ratio = "2:3";
+      else if (isFull(p) && !FOURS[v] && p.ratio === "2:3") p.ratio = "9:16";
       p.motion = v;
     });
   },

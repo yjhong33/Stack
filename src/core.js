@@ -16,6 +16,7 @@ export const MODES = {
 };
 export const RATIOS = {
   "9:16": [1080, 1920],
+  "2:3": [1080, 1620], // photo paper: four pictures of 2:3 fill it
   "4:5": [1080, 1350],
   "1:1": [1080, 1080],
 };
@@ -608,8 +609,8 @@ export function fullPage(p, W, H, n) {
     gap = 0.014 * W,
     left = 0.058 * W,
     w = (W - 2 * left - gap * (cols - 1)) / cols;
-  let top = 0.13 * W,
-    foot = 0.08 * W,
+  let top = 0.105 * W,
+    foot = 0.076 * W,
     h = (H - top - foot - step - gap * (rows - 1)) / rows;
   // Paper takes what is left of a very long page, so photos keep their shape.
   const spare = two ? (h - w * 1.72) * rows : 0;

@@ -517,6 +517,15 @@ const sampleOf = (p, change) => {
     items: p.items.slice(start, start + 6),
   };
 };
+/** A template in its tile. Paper shorter than the tile lies in the middle, so
+    that every tile is as high as the next and the paper keeps its shape. */
+function sampleCard(c, p, W, H, opts) {
+  const h = W / ratio(p);
+  if (h > H * 0.98) return drawScene(c, p, W, H, preview, opts);
+  const k = 0.92;
+  c.translate((W * (1 - k)) / 2, (H - h * k) / 2);
+  drawScene(c, p, W * k, h * k, preview, opts);
+}
 const wires = new Map();
 /** A layout as blank prints, so that it reads as an arrangement and nothing
     else. */
@@ -593,7 +602,7 @@ function paper(c, theme, W, H) {
 function mini(c, kind, a, W, H) {
   const p = S.p,
     item = p?.items[Math.max(0, S.focus)];
-  if (kind === "tpl") drawScene(c, demo(a), W, H, preview);
+  if (kind === "tpl") sampleCard(c, demo(a), W, H);
   else if (kind === "wire") {
     const [motion, n] = a.split("|");
     wire(c, motion, Number(n), W, H);
@@ -703,7 +712,7 @@ function draw() {
       });
     else if (kind === "draft") pick.drawDraft(c, W, H, k, preview);
     else if (showing && showTime !== Infinity)
-      drawScene(c, demo(arg), W, H, preview, { time: showTime });
+      sampleCard(c, demo(arg), W, H, { time: showTime });
     else mini(c, kind, arg, W, H);
     c.restore();
     if (kind === "stage") cv.dataset.ready = String(preview.ready(S.p));
