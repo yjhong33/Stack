@@ -111,7 +111,7 @@ No sign-up, no ads, no tracking. Your photos and projects are never sent to our 
 Please note: the app's menus are currently in Korean.
 ```
 
-심사 메모 (한국어 메모 대신 사용)
+심사 메모 (첫 제출에 쓴 글. 지금은 맨 아래 답변으로 바꿔 쓴다)
 
 ```text
 No login or account is required. The app's interface is in Korean; the Korean button labels are quoted below.
@@ -156,3 +156,44 @@ Photos and projects are processed on the device only and are not sent to a serve
 - [ ] iPhone: 사진 저장, **영상 만들기와 저장**, 공유, 백업과 복원
 - [ ] iPhone: 비행기 모드에서 실행, 글자 크게, VoiceOver
 - [ ] Xcode에서 Archive 후 Validate App 통과
+
+## 심사 추가 정보 요청 답변 (2026-12-29, Guideline 2.1 Information Needed)
+
+앱 결함이 아니라 새 앱의 정보 요청이다. 답장과 App Review Information의 Notes에 같은 글을 넣고 실제 iPhone 화면 녹화를 첨부한다. 기능, 외부 서비스, 결제가 바뀌면 이 글도 고친다.
+
+```text
+Hello,
+
+Thank you for your review. The requested information is below, and the screen recording is attached.
+
+1. Screen recording
+Attached. It was captured on a physical iPhone. It starts with launching the app and shows choosing a template, picking photos, editing, and sharing a finished picture and video. The app has no account registration or login, no content published to other users, and no paid content.
+
+2. Purpose and audience
+Stack is a photo collage app for people who want to keep or share the photos of a day on a single page. Arranging photos by hand takes time, and it is hard to find the photos of a particular day in a large library. Stack provides ready-made templates that lay out up to eight photos, lets the user find photos by date and album, and offers frames, filters, backgrounds, stickers and text. The result can be shared as a picture or a short video. It is intended for a general audience.
+
+3. How to access the main features
+No login, setup or sample files are needed. The interface is in Korean, so the button labels are quoted below.
+- On the intro, tap "건너뛰기" (Skip), then "시작하기" (Start).
+- On the home screen, tap any template.
+- To try the app without photo access, tap "예시 사진으로 둘러보기" (Try with sample photos). To use your own photos, tap "날짜별로 보기" (Browse by date) and allow access.
+- Tap "다음" (Next) to open the editor. Drag a photo to move it, and pinch to resize it.
+- Tap "다음" (Next) at the top right, choose a picture or a video, and share it.
+
+4. External services
+None. The app does not use a server, data provider, authentication service, payment processor, analytics, advertising or AI service. Photos and projects are processed and stored on the device. The app uses only Apple system features, such as the photo library and the share sheet; photos kept in iCloud are downloaded through Apple's photo library.
+
+5. Regional differences
+None. The features and content are the same in every region where the app is available. The interface is in Korean in all regions.
+
+6. Regulated industry and third-party material
+The app does not operate in a regulated industry. The six built-in sample photos are AI-generated images prepared in advance and do not show real people; the app itself has no AI features. The bundled fonts are used under open-source licenses (SIL Open Font License and Apache License 2.0), and the license files are included in the app.
+
+7. In-App Purchase
+None. The app is free and has no purchases or subscriptions.
+
+Please let me know if you need anything else.
+
+Best regards,
+Yongju Hong
+```
