@@ -2,6 +2,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 const data = async (path, type) =>
   `data:${type};base64,${(await readFile(path)).toString("base64")}`;
 const photo = await data("dist/assets/sample-sheet.jpg", "image/jpeg");
+const drawings = await data("dist/assets/story-sheet.webp", "image/webp");
 const fonts = await readdir("dist/assets/fonts");
 const icon = await data("dist/assets/icon-192.png", "image/png");
 let html = await readFile("dist/index.html", "utf8");
@@ -16,6 +17,7 @@ for (const f of fonts.filter((n) => !n.endsWith(".txt")))
   );
 const js = (await readFile("dist/app.js", "utf8"))
   .replaceAll("./assets/sample-sheet.jpg", photo)
+  .replaceAll("./assets/story-sheet.webp", drawings)
   .replaceAll("</script", "<\\/script");
 html = html
   .replace(/<link rel="manifest"[^>]*>/, "")

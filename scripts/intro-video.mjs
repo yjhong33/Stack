@@ -11,16 +11,16 @@ const out = process.argv[2] || "stack-intro.mp4",
 const { outputFiles } = await build({
   stdin: {
     contents: `
-import { TEMPLATES, example } from "./src/templates.js";
+import { TEMPLATES, tale } from "./src/templates.js";
 import { createPreview } from "./src/render.js";
-import { sampleAssets } from "./src/media.js";
+import { storyAssets } from "./src/media.js";
 import { drawStory, END } from "./src/story.js";
 import { FONTS, loadFont } from "./src/fonts.js";
 globalThis.ready = (async () => {
-  const all = await sampleAssets(), map = new Map(all.map((a) => [a.id, a])),
+  const all = await storyAssets(), map = new Map(all.map((a) => [a.id, a])),
     preview = createPreview(async (id) => map.get(id), () => {}), demos = new Map(),
     demo = (id) => {
-      if (!demos.has(id)) demos.set(id, example(id, all));
+      if (!demos.has(id)) demos.set(id, tale(id, all));
       return demos.get(id);
     };
   await Promise.all(Object.keys(FONTS).map(loadFont));

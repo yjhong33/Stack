@@ -22,6 +22,7 @@ import * as store from "./storage.js";
 import {
   importPhotos,
   sampleAssets,
+  storyAssets,
   SAMPLE_CROP,
   migrateLegacy,
   canvasBlob,
@@ -37,7 +38,7 @@ import {
 import { backupAll, restoreBackup } from "./backup.js";
 import { shareFiles, isNative, buzz } from "./platform.js";
 import { ART } from "./stickers.js";
-import { TEMPLATES, dress, fromTemplate } from "./templates.js";
+import { TEMPLATES, TALES, dress, fromTemplate } from "./templates.js";
 import * as native from "./nativeAssets.js";
 import * as stage from "./stage.js";
 import * as pick from "./picker.js";
@@ -80,7 +81,10 @@ const getAsset = async (id) =>
 const preview = createPreview(getAsset, () => stage.fresh());
 stage.setPreview(preview);
 const prepare = (p) => preview.prepare(p).catch((e) => app.toast(e.message));
-const demos = () => TEMPLATES.forEach((t) => prepare(stage.demo(t.id)));
+const demos = () => {
+  TEMPLATES.forEach((t) => prepare(stage.demo(t.id)));
+  TALES.forEach((id) => prepare(stage.drawn(id)));
+};
 app.refresh = () => stage.refresh();
 
 app.toast = (text, undo = false) => {
@@ -1605,8 +1609,11 @@ document.addEventListener("visibilitychange", async () => {
 async function initialize() {
   try {
     await store.openStore();
-    const samples = await sampleAssets();
-    for (const a of samples) S.assets.set(a.id, a);
+    const [samples, drawings] = await Promise.all([
+      sampleAssets(),
+      storyAssets(),
+    ]);
+    for (const a of [...samples, ...drawings]) S.assets.set(a.id, a);
     S.sample = createProject(samples, { sample: true });
     S.sample.items.forEach((item, i) => (item.caption = samples[i].name));
     for (const a of await store.listAssets()) S.assets.set(a.id, a);
@@ -1638,7 +1645,7 @@ async function initialize() {
       setTimeout(() => S.route === "home" && guide.begin("home"), 900);
     }
     if (S.route === "intro") {
-      await prepare(S.sample);
+      await Promise.all(TALES.map((id) => prepare(stage.drawn(id))));
       stage.showIntro();
     }
     if (

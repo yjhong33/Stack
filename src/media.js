@@ -5,6 +5,22 @@ const MANY = 60;
 /** Changes with the pictures: a piece saved with older examples keeps them. */
 const SAMPLE_ID = "stack-sample-c";
 export const isSample = (a) => a.id.startsWith(SAMPLE_ID);
+const STORY_ID = "stack-story-";
+export const isStory = (a) => a.id.startsWith(STORY_ID);
+const STORY_NAMES = [
+  "you & me",
+  "our heart",
+  "hold me close",
+  "best day ever",
+  "hello, me",
+  "good mood",
+  "just for me",
+  "can't stop smiling",
+  "sea breeze",
+  "pop!",
+  "so sweet",
+  "meow",
+];
 /** Four of a couple, then two sets of four of a woman. All were made by AI:
     none of them is a real person. */
 export const SAMPLE_NAMES = [
@@ -144,11 +160,12 @@ export async function importPhotos(
   if (files.length > MANY) errors.push(`한 번에 ${MANY}장까지만 가져왔어요.`);
   return { assets, errors };
 }
-export async function sampleAssets() {
-  const response = await fetch("./assets/sample-sheet.jpg");
+/** Twelve pictures from one file, four to a row. */
+async function cutSheet(url, id, names) {
+  const response = await fetch(url);
   if (!response.ok) throw Error("예시 사진을 불러오지 못했어요.");
   const sheet = await decode(await response.blob(), 2240);
-  const cut = async (_, i) => {
+  const cut = async (name, i) => {
     const c = document.createElement("canvas");
     [c.width, c.height] = CELL;
     c.getContext("2d").drawImage(
@@ -163,20 +180,25 @@ export async function sampleAssets() {
     );
     const blob = await canvasBlob(c, "image/jpeg", 0.95);
     return {
-      id: SAMPLE_ID + i,
+      id: id + i,
       blob,
       preview: blob,
-      name: SAMPLE_NAMES[i],
+      name,
       date: null,
       sample: true,
       width: CELL[0],
       height: CELL[1],
     };
   };
-  const assets = await Promise.all(SAMPLE_NAMES.map(cut));
+  const assets = await Promise.all(names.map(cut));
   sheet.close?.();
   return assets;
 }
+export const sampleAssets = () =>
+  cutSheet("./assets/sample-sheet.jpg", SAMPLE_ID, SAMPLE_NAMES);
+/** The opening story and the guide show drawings (scripts/art/cartoon.js). */
+export const storyAssets = () =>
+  cutSheet("./assets/story-sheet.webp", STORY_ID, STORY_NAMES);
 export async function migrateLegacy(old) {
   if (!old?.photos) return null;
   const samples = await sampleAssets();

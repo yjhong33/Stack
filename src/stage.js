@@ -19,8 +19,8 @@ import {
 } from "./core.js";
 import { drawScene } from "./render.js";
 import { drawShelf, drawSticker, stickerBox } from "./stickers.js";
-import { TEMPLATES, dress, example } from "./templates.js";
-import { isSample } from "./media.js";
+import { TEMPLATES, dress, example, tale } from "./templates.js";
+import { isSample, isStory } from "./media.js";
 import { Spring, Speed, calm } from "./motion.js";
 import { SCENES, END, BEATS, sceneAt, drawStory } from "./story.js";
 import { buzz } from "./platform.js";
@@ -416,15 +416,19 @@ function stage(c, W, H, u) {
   c.restore();
 }
 /* ---- template pictures ---- */
-const demos = new Map();
-export function demo(id) {
-  if (!demos.has(id)) {
-    const all = [...S.assets.values()].filter(isSample);
+const made = new Map();
+const keep = (key, own, make) => {
+  if (!made.has(key)) {
+    const all = [...S.assets.values()].filter(own);
     if (!all.length) return null;
-    demos.set(id, example(id, all));
+    made.set(key, make(all));
   }
-  return demos.get(id);
-}
+  return made.get(key);
+};
+export const demo = (id) => keep(id, isSample, (all) => example(id, all));
+/** The same for the story, which is told with drawings. */
+export const drawn = (id) =>
+  keep("story-" + id, isStory, (all) => tale(id, all));
 const shows = new Map(); // template on the first screen -> its moment
 let showRaf = 0;
 /** The templates on the first screen play over and over: photos land one after
@@ -476,7 +480,7 @@ const reel = (c, W, H, k) => {
     // Room for the button opens only as the last scene comes in.
     end = S.introDone ? 1 : clamp((introTime - SCENES[4]) / 0.5, 0, 1),
     room = 24 + 60 * end * end * (3 - 2 * end);
-  drawStory(c, W, H, S.introDone ? END : introTime, preview, demo, {
+  drawStory(c, W, H, S.introDone ? END : introTime, preview, drawn, {
     // Below the status bar and progress marks, above the button at the end.
     head: (parseFloat(paddingTop) + 26) * k,
     foot: (parseFloat(paddingBottom) + room) * k,
@@ -494,7 +498,7 @@ function felt(t) {
 let lessonTime = 0,
   lessonRaf = 0;
 const lesson = (c, W, H) =>
-  drawStory(c, W, H, lessonTime, preview, demo, {
+  drawStory(c, W, H, lessonTime, preview, drawn, {
     foot: H * -0.12, // where the text would be
     quiet: true,
   });

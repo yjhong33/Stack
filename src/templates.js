@@ -116,8 +116,8 @@ export function fromTemplate(id, assets = [], extra = {}) {
   });
 }
 /** The same template filled with example photos and their names. */
-export function example(id, photos) {
-  const list = templateOf(id).show.map((i) => photos[i]),
+export function example(id, photos, show = templateOf(id).show) {
+  const list = show.map((i) => photos[i]),
     p = fromTemplate(id, list);
   if (!isFull(p)) p.font = "caveat";
   p.items.forEach((item, i) => {
@@ -127,3 +127,16 @@ export function example(id, photos) {
   });
   return p;
 }
+/** The pieces of the opening story, filled with drawings. */
+const TALE = {
+  scatter: [8, 1, 9, 5, 10, 3],
+  tall: [0, 1, 2, 3],
+  full: [11, 6, 2, 7],
+};
+export const tale = (id, drawings) => {
+  const p = example(id, drawings, TALE[id]);
+  // The drawn faces sit a little lower than the photographed ones.
+  for (const item of p.items) item.crop.y = 0.1;
+  return p;
+};
+export const TALES = Object.keys(TALE);
