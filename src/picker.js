@@ -151,7 +151,7 @@ export function drawDraft(c, W, H, u, preview) {
   c.shadowOffsetY = 3 * u;
   c.fillStyle = "#ddd";
   c.beginPath();
-  c.roundRect(0, 0, box.w, box.h, 12 * u);
+  c.rect(0, 0, box.w, box.h);
   c.fill();
   c.shadowColor = "transparent";
   c.clip();

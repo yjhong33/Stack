@@ -108,7 +108,7 @@ function card(c, p, preview, x, y, w, angle = 0, opts) {
   c.shadowOffsetY = w * 0.04;
   c.fillStyle = "#eee";
   c.beginPath();
-  c.roundRect(-w / 2, -h / 2, w, h, w * 0.055);
+  c.rect(-w / 2, -h / 2, w, h);
   c.fill();
   c.shadowColor = "transparent";
   c.clip();
@@ -179,13 +179,13 @@ function framed(c, p, preview, x, y, w, angle, k, text = "", ink = 0) {
     -h / 2 - side,
     w + 2 * side,
     h + side + foot,
-    w * mix(0.055, 0.012, k),
+    w * 0.012 * k,
   );
   c.fill();
   c.shadowColor = "transparent";
   c.save();
   c.beginPath();
-  c.roundRect(-w / 2, -h / 2, w, h, w * mix(0.055, 0.008, k));
+  c.roundRect(-w / 2, -h / 2, w, h, w * 0.008 * k);
   c.clip();
   c.translate(-w / 2, -h / 2);
   page(c, p, w, preview);
@@ -341,7 +341,7 @@ export function drawStory(
       c.save();
       c.globalAlpha = page;
       c.beginPath();
-      c.roundRect(X - w / 2, y - h / 2, w, h, w * 0.055);
+      c.rect(X - w / 2, y - h / 2, w, h);
       c.clip();
       c.drawImage(preview.ground(pile, PW, PH), X - w / 2, y - h / 2, w, h);
       c.restore();
@@ -408,7 +408,7 @@ export function drawStory(
       LAYOUTS.forEach((_, i) => {
         c.save();
         c.beginPath();
-        c.roundRect(tx(i) - tw / 2, ty - th / 2, tw, th, tw * 0.14);
+        c.roundRect(tx(i) - tw / 2, ty - th / 2, tw, th, 0);
         c.clip();
         c.translate(tx(i) - tw / 2, ty - th / 2);
         if (u > 0.55) drawScene(c, of(i), tw, th, preview);
@@ -423,7 +423,7 @@ export function drawStory(
         ty - th / 2 - gap,
         tw + 2 * gap,
         th + 2 * gap,
-        tw * 0.14 + gap,
+        0,
       );
       c.stroke();
       c.restore();

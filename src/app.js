@@ -41,7 +41,6 @@ import { TEMPLATES, dress, fromTemplate } from "./templates.js";
 import * as native from "./nativeAssets.js";
 import * as stage from "./stage.js";
 import * as pick from "./picker.js";
-import * as home from "./home.js";
 import * as guide from "./guide.js";
 import { calm, Speed } from "./motion.js";
 import { patch } from "./patch.js";
@@ -279,7 +278,7 @@ app.go = async (route, { replace = false } = {}) => {
   if (location.hash !== hash)
     history[replace ? "replaceState" : "pushState"]({ route }, "", hash);
   app.render();
-  if (route === "home") home.opened();
+  if (route === "home") stage.present();
   if (from !== route && !calm())
     root.querySelector(".view").animate(
       [
@@ -1635,7 +1634,7 @@ async function initialize() {
     app.render();
     demos();
     if (S.route === "home") {
-      home.opened();
+      stage.present();
       setTimeout(() => S.route === "home" && guide.begin("home"), 900);
     }
     if (S.route === "intro") {

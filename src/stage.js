@@ -231,7 +231,7 @@ function piece(c, W, H, u) {
       (isLook2(q[0]) ? STYLES : THEMES)[q[0].theme].bg ||
       "#ddd";
     c.beginPath();
-    c.roundRect(0, 0, px(R.w), px(R.h), px(isTrim(q[0]) ? 2 : 14));
+    c.rect(0, 0, px(R.w), px(R.h));
     c.fill();
     c.shadowColor = "transparent";
     c.clip();
@@ -258,7 +258,7 @@ function piece(c, W, H, u) {
   if (blend.moving && old) {
     c.save();
     c.beginPath();
-    c.roundRect(px(R.x), px(R.y), px(R.w), px(R.h), px(14));
+    c.rect(px(R.x), px(R.y), px(R.w), px(R.h));
     c.clip();
     if (spot) {
       const far = Math.hypot(R.w, R.h);
@@ -425,26 +425,46 @@ export function demo(id) {
   }
   return demos.get(id);
 }
-let showId = "",
-  showTime = Infinity,
-  showRaf = 0;
-/** Plays a template once: its photos land one after another. */
-export function present(id) {
+const shows = new Map(); // template on the first screen -> its moment
+let showRaf = 0;
+/** The templates on the first screen play over and over: photos land one after
+    another, rest, and leave. Each starts from its finished picture, the second
+    a little later, so the two never stand empty together. */
+export function present() {
   cancelAnimationFrame(showRaf);
-  showId = id;
-  showTime = Infinity;
-  if (calm() || !demo(id)) return refresh();
-  const t0 = performance.now(),
-    end = Math.min(timeline(demo(id)).groups[0].duration, playEnd(demo(id))),
-    run = (n) => {
-      if (S.route !== "home" || showId !== id || document.hidden) {
-        showTime = Infinity;
-        return;
+  shows.clear();
+  if (calm()) return refresh();
+  const began = new Map(),
+    run = (now) => {
+      if (S.route !== "home" || calm()) {
+        shows.clear();
+        return refresh();
       }
-      const t = (n - t0) / 1000;
-      showTime = t * 1.35 > end ? Infinity : Math.max(0, t * 1.35);
-      schedule();
-      if (showTime !== Infinity) showRaf = requestAnimationFrame(run);
+      showRaf = requestAnimationFrame(run);
+      if (S.sheet) return;
+      const ids = [...document.querySelectorAll("#app .tpl canvas")].map(
+        (el) => el.dataset.t.split("|")[1],
+      );
+      for (const id of began.keys()) if (!ids.includes(id)) began.delete(id);
+      let changed = false;
+      ids.forEach((id, i) => {
+        const p = demo(id);
+        if (!p) return;
+        if (!began.has(id)) began.set(id, now + 600 + i * 1900);
+        const { groups, duration } = timeline(p),
+          last = groups.at(-1),
+          // Once the last photo lies still there is nothing to draw again.
+          still = last.start + (last.count * 0.68 + 0.1) / p.speed,
+          gone = (now - began.get(id)) / 1000;
+        let t = Infinity;
+        if (gone >= 0) {
+          t = (playEnd(p) + gone * 1.2) % duration;
+          if (t > still && t < playEnd(p)) t = Infinity;
+        }
+        changed ||= shows.get(id) !== t;
+        shows.set(id, t);
+      });
+      if (changed) schedule();
     };
   showRaf = requestAnimationFrame(run);
 }
@@ -661,7 +681,8 @@ function draw() {
     const [kind, ...rest] = cv.dataset.t.split("|"),
       arg = rest.join("|"),
       live = ["stage", "reel", "lesson", "loop", "draft"].includes(kind),
-      showing = kind === "tpl" && arg === showId;
+      showTime = kind === "tpl" ? (shows.get(arg) ?? Infinity) : Infinity,
+      showing = showTime !== Infinity;
     // Small pictures wait while something moves; new ones come a few a frame.
     if (!live && busy && (cv.sig || quota-- <= 0)) {
       waiting = true;
@@ -698,8 +719,7 @@ function draw() {
         scene: timeline(S.p).groups.length - 1,
       });
     else if (kind === "draft") pick.drawDraft(c, W, H, k, preview);
-    else if (showing && showTime !== Infinity)
-      sampleCard(c, demo(arg), W, H, { time: showTime });
+    else if (showing) sampleCard(c, demo(arg), W, H, { time: showTime });
     else mini(c, kind, arg, W, H);
     c.restore();
     if (kind === "stage") cv.dataset.ready = String(preview.ready(S.p));
