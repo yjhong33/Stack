@@ -599,8 +599,8 @@ const rnd = (n) => {
   return (v - Math.floor(v)) * 2 - 1;
 };
 export const RING = 0.07; // the checked border, by the width inside it
-/** Four photos two by two, the page being the paper itself, with room for a
-    title above. `step` has the right column lower. */
+/** Four photos two by two, the page being the paper itself, with an empty foot
+    for a line of writing or a sticker, like a print from a booth. `step` has the right column lower. */
 export function fullPage(p, W, H, n) {
   const two = n === 4,
     step = two && p.motion === "step" ? 0.105 * W : 0,
@@ -609,15 +609,16 @@ export function fullPage(p, W, H, n) {
     gap = 0.014 * W,
     left = 0.058 * W,
     w = (W - 2 * left - gap * (cols - 1)) / cols;
-  let top = 0.105 * W,
-    foot = 0.076 * W,
+  let top = (step ? 0.105 : 0.075) * W,
+    foot = step ? 0.076 * W : 0.2 * H,
     h = (H - top - foot - step - gap * (rows - 1)) / rows;
   // Paper takes what is left of a very long page, so photos keep their shape.
-  const spare = two ? (h - w * 1.72) * rows : 0;
+  const most = w * (step ? 1.72 : 1.5),
+    spare = two ? (h - most) * rows : 0;
   if (spare > 0) {
-    h = w * 1.72;
-    top += spare * 0.5;
-    foot += spare * 0.5;
+    h = most;
+    if (step) top += spare * 0.5;
+    foot += spare * (step ? 0.5 : 1);
   }
   return { left, top, foot, gap, cols, rows, w, h, step };
 }

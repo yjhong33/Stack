@@ -199,16 +199,26 @@ const fs = require("node:fs"),
   ]);
   await tap("motion:full");
   await t.saved((p) => p.motion === "full", "two by two");
-  // Photo paper: each of the four is 2:3, like a print from a booth.
+  // Each of the four is 2:3 like a print from a booth, over an empty foot.
   const { place: at } = await import("../src/core.js"),
     cell = at(
-      { ...p, motion: "full", ratio: "2:3", head: 0 },
+      { ...p, motion: "full", ratio: "9:16", head: 0 },
       1080,
-      1620,
+      1920,
       4,
       0,
     );
   assert.ok(Math.abs(cell.h / cell.w - 1.5) < 0.02, "2:3 photos");
+  for (const [r, h] of [
+    ["9:16", 1920],
+    ["2:3", 1620],
+    ["4:5", 1350],
+    ["1:1", 1080],
+  ]) {
+    const low = at({ ...p, motion: "full", ratio: r, head: 0 }, 1080, h, 4, 3),
+      foot = 1 - (low.y + low.h / 2) / h;
+    assert.ok(foot > 0.195 && foot < 0.24, r + " foot " + foot);
+  }
   await tap("motion:tall");
   await t.saved((p) => p.motion === "tall", "long strips");
   await tap("motion:full");

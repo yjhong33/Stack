@@ -53,11 +53,11 @@ export const TEMPLATES = [
     id: "full",
     show: [8, 9, 10, 11],
     name: "네모 네 컷",
-    line: "큰 사진 네 장이 한 장에",
+    line: "아래에 여백을 둔 네 장",
     max: 4,
     set: {
       motion: "full",
-      ratio: "2:3",
+      ratio: "9:16",
       tint: "#fffdf8",
       font: "serif",
       background: "#a3bdd1",
