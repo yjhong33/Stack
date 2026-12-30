@@ -1,4 +1,5 @@
 import { createProject, isFull } from "./core.js";
+import { SAMPLE_CROP } from "./media.js";
 /** Coloured paper with a word on it, taped to the page. */
 const scrap = (style, text, x, y, size, rotation) => ({
   id: "t-" + style,
@@ -16,7 +17,7 @@ const scrap = (style, text, x, y, size, rotation) => ({
 export const TEMPLATES = [
   {
     id: "scatter",
-    from: 0,
+    show: [0, 5, 2, 6, 3, 4],
     name: "스크랩",
     line: "자연스럽게 흩어진 6장",
     max: 6,
@@ -24,7 +25,7 @@ export const TEMPLATES = [
   },
   {
     id: "stack",
-    from: 3,
+    show: [1, 4, 3, 5, 2, 7, 6, 0],
     name: "스택",
     line: "한 장씩 쌓이는 8장",
     max: 8,
@@ -36,7 +37,7 @@ export const TEMPLATES = [
   },
   {
     id: "tall",
-    from: 1,
+    show: [0, 1, 2, 3],
     name: "세로 네 컷",
     line: "긴 띠에 이어진 네 장",
     max: 4,
@@ -50,7 +51,7 @@ export const TEMPLATES = [
   },
   {
     id: "full",
-    from: 0,
+    show: [8, 9, 10, 11],
     name: "네모 네 컷",
     line: "큰 사진 네 장이 한 장에",
     max: 4,
@@ -114,15 +115,13 @@ export function fromTemplate(id, assets = [], extra = {}) {
     ...extra,
   });
 }
-/** The same template filled with the six example photos and their names. */
+/** The same template filled with example photos and their names. */
 export function example(id, photos) {
-  const list = Array.from(
-      { length: Math.min(templateOf(id).max, 12) },
-      (_, i) => photos[(i + templateOf(id).from) % 6],
-    ),
+  const list = templateOf(id).show.map((i) => photos[i]),
     p = fromTemplate(id, list);
   if (!isFull(p)) p.font = "caveat";
   p.items.forEach((item, i) => {
+    item.crop = { ...SAMPLE_CROP };
     // The large photo of a magazine page has others lying on its caption.
     item.caption = (p.motion === "cover" && !i ? "" : list[i].name) || "";
   });

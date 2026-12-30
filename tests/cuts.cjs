@@ -80,8 +80,6 @@ const fs = require("node:fs"),
   assert.equal(p.background, "#a3bdd1");
   await tap("theme:mount");
   p = await t.saved((p) => p.motion === "booth", "mount again");
-  await tap("shut");
-  await page.waitForSelector(".sheet.low", { state: "detached" });
   assert.equal(p.pattern, "photo");
   assert.equal(p.stickers.length, 2);
   assert.ok(!p.line, "no writing until it is written");
@@ -108,8 +106,6 @@ const fs = require("node:fs"),
   await tap("look:mono");
   await page.waitForTimeout(400);
   assert.ok((await colour(0.4, 0.4)) < 8, "plain black and white");
-  await tap("shut");
-  await page.waitForSelector(".sheet.low", { state: "detached" });
 
   // A colour chosen for the background is seen: the photo behind goes away.
   await tap("sheet:bg");
@@ -156,9 +152,11 @@ const fs = require("node:fs"),
   // The black film print, from the layouts, keeps photos and writing.
   await t.style("layout");
   await tap("motion:full");
-  await tap("tab:theme");
-  await tap("theme:cut");
   await tap("shut");
+  await page.waitForSelector(".sheet.low", { state: "detached" });
+  assert.equal(await page.locator('[data-a="kit:bg"]').count(), 0);
+  await t.style("theme");
+  await tap("theme:cut");
   p = await t.saved((p) => p.motion === "full" && p.theme === "cut", "film");
   assert.equal(p.items.length, 4);
   assert.equal(p.line, "우리의 네 컷");
@@ -178,7 +176,7 @@ const fs = require("node:fs"),
 
   const names = (pre) =>
     page
-      .locator(`.sheet [data-a^="${pre}:"]`)
+      .locator(`:is(.sheet, .kit-row) [data-a^="${pre}:"]`)
       .evaluateAll((l) => l.map((e) => e.dataset.a.split(":")[1]));
   // Photo booth prints: the page is the paper, with nothing written on it.
   await tap("back");
@@ -253,9 +251,11 @@ const fs = require("node:fs"),
   await t.style("theme");
   assert.deepEqual((await names("theme")).slice(0, 2), ["cafe", "classic"]);
   assert.equal((await names("theme")).length, 8);
-  await tap("tab:layout");
+  await t.style("layout");
   assert.deepEqual((await names("motion")).slice(0, 2), ["cascade", "stack"]);
-  await tap("tab:theme");
+  await tap("shut");
+  await page.waitForSelector(".sheet.low", { state: "detached" });
+  await t.style("theme");
   await tap("theme:noir");
   await t.saved((p) => p.theme === "noir" && p.motion === "cascade", "changed");
   assert.equal((await names("theme")).length, 7);

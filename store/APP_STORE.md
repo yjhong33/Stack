@@ -149,7 +149,7 @@ Photos and projects are processed on the device only and are not sent to a serve
 
 ## 제출 전 확인
 
-- [x] 예시 사진 6장: AI로 만든 이미지임을 운영자가 확인 (2026-12-28)
+- [x] 1.3의 예시 사진 6장: AI로 만든 이미지임을 운영자가 확인 (2026-12-28)
 - [x] `store/site`를 Cloudflare Pages에 올리고 두 주소가 열리는지 확인 (2026-12-28)
 - [ ] 앱 이름 상표 검색 (KIPRIS)
 - [ ] iPhone: 권한 거부/일부 허용/전체 허용, 앨범 바꾸기, iCloud 사진
@@ -196,4 +196,27 @@ Please let me know if you need anything else.
 
 Best regards,
 Yongju Hong
+```
+
+## 1.4 업데이트
+
+위의 심사 답변과 메모는 심사 중인 1.3 기준이다. 1.3이 승인된 뒤에 아래 순서로 올린다.
+
+- [ ] Xcode에서 Version을 1.4로, Build를 지난번보다 큰 수로 바꾸고 Archive
+- [ ] `store/screenshots`의 새 화면 12장으로 교체 (1.4 화면이므로 1.3에는 올리지 않는다)
+- [ ] `store/site`를 Cloudflare Pages에 다시 올리기 (도움말의 저장 방법이 바뀜)
+- [ ] 심사 메모의 4번을 아래 글로, 답변 6번의 "six"를 "twelve"로 바꾸기
+
+```text
+4. In the editor, tap "사진 저장" (Save picture) or "영상" (Video) at the bottom to save or share the result.
+```
+
+이번 버전의 새로운 기능(한국어, 영어):
+
+```text
+꾸미기 화면이 더 간단해졌어요. 프레임, 배경, 스티커, 필터를 바로 골라 보고, 아래 버튼으로 사진이나 영상을 저장하세요.
+```
+
+```text
+A simpler editor: pick frames, backgrounds, stickers and filters right under your picture, then save a photo or a video with one tap.
 ```

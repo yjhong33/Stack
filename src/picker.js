@@ -12,6 +12,7 @@ import {
 import { drawScene } from "./render.js";
 import { isNative, buzz } from "./platform.js";
 import { isSample } from "./media.js";
+import { TEMPLATES } from "./templates.js";
 import { Deck, Speed, Spring, calm, fly, growFrom } from "./motion.js";
 import * as native from "./nativeAssets.js";
 
@@ -405,7 +406,10 @@ export function stepMonth(n) {
 /** Example photos behave like one undated day. */
 export function samples() {
   const k = S.pick,
-    list = [...S.assets.values()].filter(isSample),
+    all = [...S.assets.values()].filter(isSample),
+    // Those pictured in the template come first.
+    show = TEMPLATES[S.tpl].show.map((i) => all[i]),
+    list = [...show, ...all.filter((a) => !show.includes(a))],
     from = document.querySelector("#app .browse-main")?.getBoundingClientRect();
   for (const a of list) k.entries.set(a.id, a);
   Object.assign(k, {

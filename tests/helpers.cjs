@@ -77,12 +77,24 @@ async function open(options = {}) {
     if (/^https?:/.test(r.url()) && !r.url().startsWith(BASE))
       outside.push(r.url());
   });
-  const tap = (action, index = 0) =>
+  const press = (action, index = 0) =>
     page.locator(`[data-a="${action}"]:not(.dim):visible`).nth(index).click();
-  /** One tab of the style sheet. */
+  /** Presses a button; for one in a row of tools, opens that row first. */
+  const tap = async (action, index = 0) => {
+    const row = {
+      "sheet:bg": "bg",
+      "sheet:sticker": "sticker",
+      words: "sticker",
+    }[action];
+    if (row && (await page.locator(`[data-a="kit:${row}"]:visible`).count()))
+      await press("kit:" + row);
+    return press(action, index);
+  };
+  /** Papers and filters are rows of tools; layout and ratio share a sheet. */
   const style = async (id) => {
-    if (!(await page.locator(".tabbed").count())) await tap("style");
-    await tap("tab:" + id);
+    if (["theme", "look"].includes(id)) return press("kit:" + id);
+    if (!(await page.locator(".tabbed").count())) await press("style");
+    await press("tab:" + id);
   };
   /** Projects as stored on the device, newest first. */
   const stored = () =>

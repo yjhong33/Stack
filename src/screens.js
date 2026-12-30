@@ -22,7 +22,7 @@ import {
   captionFor,
   fontFor,
 } from "./core.js";
-import { icon, inkDrop, themeCard } from "./icons.js";
+import { icon } from "./icons.js";
 import { FONTS } from "./fonts.js";
 import { ART, SHELVES, TEXT_STYLES, stickerName } from "./stickers.js";
 import { TEMPLATES, SHAPES } from "./templates.js";
@@ -437,13 +437,13 @@ function tones() {
     )
     .join("")}${ib("sheet:bg", "more", "배경 더 보기")}</div>`;
 }
+const unsaved = btn("retry-save", "저장 안 됨 · 다시", "txt red");
 function edit() {
   const p = S.p,
     foc = S.focus >= 0,
     n = sceneCount(),
     sel = selected(),
-    max = p.max || 24,
-    look = isLook2(p) ? STYLES[p.theme] : THEMES[p.theme];
+    max = p.max || 24;
   const tool = (id, name, i = id, action = "sheet:" + id, attrs = "") =>
     btn(
       action,
@@ -457,21 +457,7 @@ function edit() {
       tool("look", "필터") +
       tool("sticker", "스티커") +
       tool("trash", "삭제", "trash", "remove-photo", off(p.items.length < 2))
-    : btn(
-        "style",
-        themeCard(look.bg || look.paper, look.card || look.frame, look.ink) +
-          "<span>스타일</span>",
-        STYLE_TABS[S.sheet] ? "on" : "",
-        'aria-label="스타일. 모양, 종이, 비율, 필터"',
-      ) +
-      tool("photos", "사진") +
-      btn(
-        "sheet:bg",
-        inkDrop(groundOf(p)) + "<span>배경</span>",
-        S.sheet === "bg" ? "on" : "",
-      ) +
-      tool("sticker", "스티커") +
-      tool("words", "텍스트", "words", "words");
+    : "";
   let row = "";
   if (sel) {
     const inks =
@@ -504,7 +490,7 @@ function edit() {
             'data-key="how"',
           )
         : '<p class="how glass" data-key="how">사진을 움직여 원하는 위치에 맞춰 보세요<br>두 손가락을 벌리거나 오므리면 크기가 바뀌어요</p>'
-      : foc || S.sheet || S.playing || sel
+      : foc || S.sheet || sel
         ? ""
         : S.tones
           ? tones()
@@ -527,13 +513,156 @@ function edit() {
   const label = foc
     ? `${S.focus + 1}번째 사진 편집. 화살표로 옮기고 더하기, 빼기로 확대해요`
     : `완성본 미리보기, 사진 ${p.items.length}장. 엔터를 누르면 사진이 크게 열려요`;
-  return `<section class="page edit ${foc ? "one" : ""} ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${ib("back", foc ? "close" : "back", foc ? "사진 닫기" : "홈으로")}<div class="pair glass">${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}</div><i></i>${
-    S.saveFailed
-      ? btn("retry-save", "저장 안 됨 · 다시", "txt red")
-      : foc
-        ? `<span class="sub">${S.focus + 1} / ${p.items.length}</span>`
-        : ""
-  }${foc ? btn("whole", "완료", "done glass") : btn("play", icon(S.playing ? "pause" : "play", 18) + `<span>${S.playing ? "멈춤" : "미리보기"}</span>`, "watch glass") + btn("make:video", "다음", "done", 'aria-label="저장하고 공유하기"')}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${foc || !sel ? "" : `<div class="picked">${row}</div>`}${foc ? row : ""}${sel && !foc ? "" : `<div class="tools glass" role="group" aria-label="${foc ? "이 사진 꾸미기" : "꾸미기"}">${S.busy && S.sheet !== "out" ? progress() : tools}</div>`}</div></section>`;
+  const head = foc
+    ? `${ib("back", "close", "사진 닫기")}<div class="pair glass">${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}</div><i></i>${S.saveFailed ? unsaved : `<span class="sub">${S.focus + 1} / ${p.items.length}</span>`}${btn("whole", "완료", "done glass")}`
+    : `${ib("back", "home", "홈으로")}<i></i>${S.saveFailed ? unsaved : ""}${ib("undo", "undo", "실행 취소", off(!S.undo.length))}${ib("redo", "redo", "다시 실행", off(!S.redo.length))}${ib("sheet:photos", "photos", "사진 순서와 삭제")}${ib("style", "layout", "모양과 비율")}`;
+  const foot = foc
+    ? `${row}<div class="tools glass" role="group" aria-label="이 사진 꾸미기">${tools}</div>`
+    : `${sel ? `<div class="picked">${row}</div>` : kit()}<div class="kit-go">${
+        S.busy && S.sheet !== "out"
+          ? progress()
+          : btn("make:video", icon("film", 21) + "영상", "line") +
+            btn("make:image", icon("save", 21) + "사진 저장", "pri")
+      }</div>`;
+  return `<section class="page edit ${foc ? "one" : ""} ${S.size.land ? "land" : ""} ${S.sheet && !["out"].includes(S.sheet) ? "sheeted t-" + S.sheet : ""}"><header class="head"><h1 tabindex="-1" class="sr">${esc(p.title)}</h1>${head}</header><div class="stage"><canvas data-t="stage" data-g="stage" data-project="${p.id}" class="fill" tabindex="0" role="application" aria-roledescription="편집 화면" aria-label="${label}"></canvas>${over}</div><div class="foot" ${S.sheet ? "inert" : ""}>${foot}</div></section>`;
+}
+/* ---- the tools under the whole piece ----
+   Four rows, one of them always open: a tap changes the piece at once. */
+const KIT = { theme: "프레임", bg: "배경", sticker: "스티커", look: "필터" };
+/** The papers this piece can have, and whether it has none. */
+function prints(p) {
+  const name = (t) => STYLES[t].name;
+  if (!isLook2(p))
+    return themesFor(p).map((t) => ({
+      a: "theme:" + t,
+      t: "theme|" + t,
+      w: 41,
+      h: 64,
+      name: THEMES[t].name,
+      on: p.theme === t,
+    }));
+  if (hasLine(p)) {
+    const mount = p.motion === "booth" && p.theme === "check",
+      papers = ["classic", "cut", "noir"],
+      [a, b] = RATIOS[p.ratio];
+    if (!mount && !papers.includes(p.theme)) papers.unshift(p.theme);
+    return ["mount", ...papers].map((t) => ({
+      a: "theme:" + t,
+      t: "dress|" + t,
+      w: Math.min(58, Math.round((64 * a) / b)),
+      h: 64,
+      name: { mount: "체크 액자", noir: "흑백" }[t] || name(t),
+      on: t === "mount" ? mount : p.theme === t && !mount,
+    }));
+  }
+  const strip = isCut(p),
+    bare = !strip && p.items.every((i) => !i.frame),
+    list = themesFor(p).map((t) => ({
+      a: "theme:" + t,
+      t: "print|" + t,
+      w: 58,
+      h: 64,
+      name: name(t),
+      on: !bare && p.theme === t,
+    }));
+  if (!strip)
+    list.push({
+      a: "frame:0",
+      t: "print|",
+      w: 58,
+      h: 64,
+      name: "사진만",
+      on: bare,
+    });
+  return list;
+}
+function kit() {
+  const p = S.p,
+    look2 = isLook2(p),
+    // Four large photos cover the page, so there is no background to choose.
+    tabs = Object.entries(KIT).filter(
+      ([id]) => id !== "bg" || !(look2 && isFull(p)),
+    ),
+    on = tabs.some(([id]) => id === S.kit) ? S.kit : "theme",
+    it = (a, inner, name, state = "", cls = "") =>
+      btn(a, `<span>${inner}</span><em>${name}</em>`, cls, state),
+    pic = ({ a, t, w, h, name, on }) => it(a, cv(t, w, h), name, pressed(on));
+  let row;
+  if (on === "theme") {
+    const list = prints(p),
+      bare = p.items.every((i) => !i.frame) && !isCut(p);
+    row =
+      look2 && S.tinting && !bare
+        ? it("tints", icon("back"), "프레임") + tints(p.tint || "")
+        : (look2
+            ? bare
+              ? ""
+              : it("tints", '<i class="wheel"></i>', "색")
+            : it("new-look", icon("shuffle"), "새 디자인")) +
+          list.map(pic).join("");
+  } else if (on === "bg") {
+    const now = p.pattern || (look2 && STYLES[p.theme].pattern) || "",
+      plain = now !== "none" && now !== "photo";
+    row =
+      (look2
+        ? it(
+            "no-ground",
+            '<i class="none"></i>',
+            "없음",
+            pressed(now === "none"),
+            "round",
+          ) +
+          it(
+            "own-ground",
+            icon("picture"),
+            "내 사진",
+            pressed(now === "photo"),
+            "round",
+          )
+        : "") +
+      it("sheet:bg", icon("more"), look2 ? "색·무늬" : "모든 색", "", "round") +
+      Object.entries(BACKGROUNDS)
+        .map(([v, name]) =>
+          it(
+            "paint:" + v,
+            `<i style="background:${v || (look2 ? STYLES[p.theme].bg : THEMES[p.theme].paper)}"></i>`,
+            name,
+            pressed(plain && (p.background || "") === v),
+            "round",
+          ),
+        )
+        .join("");
+  } else if (on === "sticker")
+    row =
+      it("words", "<b>Aa</b>", "글씨") +
+      it("own-sticker", icon("picture"), "내 이미지") +
+      it("sheet:sticker", icon("more"), "모두 보기") +
+      (SHELVES[S.shelf] || SHELVES.euro).ids
+        .slice(0, 16)
+        .map((id) =>
+          it("stick:" + id, cv("art|" + id, 48, 48), stickerName(id)),
+        )
+        .join("");
+  else {
+    const same = p.items.map((i) => i.filter || (look2 ? defaultLook(p) : ""));
+    row = Object.entries(LOOKS)
+      .map(([id, l]) =>
+        pic({
+          a: "look:" + id,
+          t: "look|" + id,
+          w: 58,
+          h: 64,
+          name: l.name,
+          on: same.every((v) => v === id),
+        }),
+      )
+      .join("");
+  }
+  return `<div class="kit-tabs" role="group" aria-label="꾸미기">${tabs
+    .map(([id, name]) => btn("kit:" + id, name, "", pressed(on === id)))
+    .join(
+      "",
+    )}</div><div class="kit-row" data-key="kit-${on}${on === "theme" && S.tinting ? "-tint" : ""}" role="group" aria-label="${KIT[on]}">${row}</div>`;
 }
 const moved = ({ crop }) => crop.zoom !== 1 || !!crop.x || !!crop.y;
 function library() {
@@ -564,7 +693,7 @@ function settings() {
       denied: "꺼짐",
       prompt: "아직 묻지 않음",
     }[S.access] || "";
-  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("help", "help", "사용법 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.3.0</p></div>${tabs("settings")}</section>`;
+  return `<section class="page settings">${top("설정")}<div class="groups">${isNative() ? `<div class="glass">${row("open-settings", "picture", "사진 접근", access)}</div>` : ""}<div class="glass">${row("help", "help", "사용법 보기")}</div><div class="glass">${row("backup", "library", "백업하기", S.projects.length ? "" : "작업 없음", off(!S.projects.length))}${row("restore", "undo", "복원하기")}</div><div class="glass">${isNative() || globalThis.STACK_PORTABLE ? "" : row("install", "share", "홈 화면에 추가")}${row("mail", "mail", "문의하기")}${row("go:privacy", "words", "개인정보 처리방침")}</div><p class="about">사진은 이 기기 밖으로 나가지 않아요<br>Stack 1.4.0</p></div>${tabs("settings")}</section>`;
 }
 /** The guide: what to do, played above and told below. */
 function help() {
@@ -579,14 +708,8 @@ const privacy = () =>
   `<section class="page privacy">${head(ib("go:settings", "back", "뒤로"), "개인정보 처리방침")}<div class="copy" tabindex="0" role="region" aria-label="개인정보 처리방침 본문"><h2>사진과 작업</h2><p>직접 고른 사진과 편집 내용은 이 기기의 앱 저장소에 저장돼요. 사진 원본과 촬영일은 바꾸지 않고, 사진을 서버로 보내지 않아요.</p>${isNative() ? "<h2>사진 접근 권한</h2><p>‘날짜별로 보기’를 고를 때만 사진 접근을 요청해요. 화면에 보이는 날짜의 작은 이미지를 기기 안에서 읽고, 고른 사진의 원본만 앱에 복사해요. 완성한 사진이나 영상을 사진 앱에 저장할 때는 사진 추가 권한이 필요해요. 권한은 iPhone 설정에서 언제든 바꿀 수 있어요.</p>" : ""}<h2>외부 전송</h2><p>앱을 설치하거나 업데이트할 때 앱 파일만 내려받아요. 광고, 분석, 추적 도구와 계정이 없어요. 공유를 고르면 기기의 공유 기능이 선택한 앱으로 파일을 전달해요.</p><h2>저장과 삭제</h2><p>보관함에서 작업을 삭제할 수 있어요. 다른 작업에서 쓰지 않는 사진 사본도 함께 지워져요. 앱이나 브라우저 데이터를 지우면 작업도 사라질 수 있으니 백업 파일을 따로 보관해 주세요. 운영자는 기기에 있는 사진과 작업을 보거나 복구할 수 없어요.</p><h2>문의</h2><p>${OWNER} · <a href="mailto:${MAIL}">${MAIL}</a></p><h2>예시 사진과 글꼴</h2><p>예시 사진은 앱에 함께 들어 있는 이미지예요. 글꼴은 대부분 SIL Open Font License로 공개된 것이에요. Pretendard, 나눔손글씨 펜, Gaegu, Jua, Gamja Flower, Do Hyeon, Playfair Display, Cormorant, Great Vibes, Dancing Script, Pacifico, Caveat, Lilita One, Monoton을 써요. Yellowtail은 Apache License 2.0이에요.</p></div></section>`;
 
 /* ---- sheets ---- */
-/** What changes the whole piece, side by side in one sheet. */
-export const STYLE_TABS = {
-  layout: "모양",
-  theme: "종이",
-  ratio: "비율",
-  frame: "프레임",
-  look: "필터",
-};
+/** How the page is laid out, side by side in one sheet. */
+export const STYLE_TABS = { layout: "모양", ratio: "비율", frame: "프레임" };
 /** Photos shown in the outline of a layout. */
 const WIRES = {
   stack: 3,
@@ -600,11 +723,10 @@ const WIRES = {
   cascade: 5,
 };
 const styleBar = () =>
-  `<div class="grip" data-g="sheet"><i class="grab"></i><div class="sheet-head"><h2 tabindex="-1" class="sr">스타일</h2><div class="tabbed" role="group" aria-label="스타일 종류">${Object.entries(
+  `<div class="grip" data-g="sheet"><i class="grab"></i><div class="sheet-head"><h2 tabindex="-1" class="sr">모양과 비율</h2><div class="tabbed" role="group" aria-label="모양과 비율">${Object.entries(
     STYLE_TABS,
   )
-    // Paper and its colour are chosen in one place; only pieces in the first
-    // look still have a separate frame.
+    // Only pieces in the first look have a frame apart from their paper.
     .filter(([id]) => id !== "frame" || !isLook2(S.p))
     .map(([id, name]) => btn("tab:" + id, name, "", pressed(S.sheet === id)))
     .join("")}</div>${ib("shut", "close", "닫기")}</div></div>`;
@@ -759,61 +881,6 @@ function low() {
           })),
         ).replace('class="thumbs"', 'class="thumbs ratios"'),
       ];
-    case "theme": {
-      if (!look2)
-        return [
-          "종이",
-          thumbs(
-            themesFor(p).map((t) => ({
-              a: "theme:" + t,
-              t: "theme|" + t,
-              w: 46,
-              h: 72,
-              name: THEMES[t].name,
-              on: p.theme === t,
-            })),
-          ),
-          btn("new-look", "새 디자인으로 바꾸기", "txt acc"),
-        ];
-      if (hasLine(p)) {
-        const mount = p.motion === "booth" && p.theme === "check",
-          papers = ["classic", "cut", "noir"],
-          [a, b] = RATIOS[p.ratio];
-        if (!mount && !papers.includes(p.theme)) papers.unshift(p.theme);
-        return [
-          "종이",
-          thumbs(
-            ["mount", ...papers].map((t) => ({
-              a: "theme:" + t,
-              t: "dress|" + t,
-              w: Math.round((78 * a) / b),
-              h: 78,
-              name: { mount: "체크 액자", noir: "흑백" }[t] || STYLES[t].name,
-              on: t === "mount" ? mount : p.theme === t && !mount,
-            })),
-          ) + tints(p.tint || ""),
-        ];
-      }
-      const bare = !strip && p.items.every((i) => !i.frame),
-        list = themesFor(p).map((t) => ({
-          a: "theme:" + t,
-          t: "print|" + t,
-          w: 56,
-          h: 70,
-          name: STYLES[t].name,
-          on: !bare && p.theme === t,
-        }));
-      if (!strip)
-        list.push({
-          a: "frame:0",
-          t: "print|",
-          w: 56,
-          h: 70,
-          name: "사진만",
-          on: bare,
-        });
-      return ["종이", thumbs(list) + tints(p.tint || "", bare)];
-    }
     case "bg": {
       if (look2 && isFull(p))
         return [

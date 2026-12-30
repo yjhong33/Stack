@@ -90,22 +90,23 @@ async function month(page) {
       const i = new Image();
       i.src = "./assets/sample-sheet.jpg";
       await i.decode();
-      const w = i.width / 3,
-        h = i.height / 2;
+      const w = i.width / 4,
+        h = i.height / 3;
       return Array.from({ length: n }, (_, k) => {
         const c = document.createElement("canvas"),
-          q = (k + 2) % 6;
-        c.width = c.height = 640;
+          q = (k * 5 + 2) % 12;
+        c.width = 560;
+        c.height = 700;
         c.getContext("2d").drawImage(
           i,
-          (q % 3) * w,
-          Math.floor(q / 3) * h,
+          (q % 4) * w,
+          Math.floor(q / 4) * h,
           w,
           h,
           0,
           0,
-          640,
-          640,
+          560,
+          700,
         );
         return c.toDataURL("image/jpeg", 0.92).split(",")[1];
       });
@@ -152,13 +153,14 @@ async function editing() {
   await tap("finish");
   await rest(2500);
   shots.edit = await page.screenshot();
-  await tap("style");
-  await tap("tab:theme");
-  await rest(900);
+  await tap("kit:theme");
+  await tap("theme:cut");
+  await rest(1500);
   shots.frame = await page.screenshot();
-  await tap("shut");
+  await tap("theme:classic");
   await rest(500);
   const put = async (shelf, id, x, y) => {
+    await tap("kit:sticker");
     await tap("sheet:sticker");
     await rest(400);
     await tap("shelf:" + shelf);
@@ -181,6 +183,7 @@ async function editing() {
     await rest(400);
   };
   for (const s of STICKERS) await put(...s);
+  await tap("kit:sticker");
   await tap("sheet:sticker");
   await rest(300);
   await tap("shelf:euro");

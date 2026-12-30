@@ -3,16 +3,27 @@ import { localDate, createProject } from "./core.js";
 /** Photos per import. They are sorted by day first and chosen afterwards. */
 const MANY = 60;
 /** Changes with the pictures: a piece saved with older examples keeps them. */
-const SAMPLE_ID = "stack-sample-b";
+const SAMPLE_ID = "stack-sample-c";
 export const isSample = (a) => a.id.startsWith(SAMPLE_ID);
+/** Four of a couple, then two sets of four of a woman. All were made by AI:
+    none of them is a real person. */
 export const SAMPLE_NAMES = [
-  "happy birthday",
-  "golden hour",
-  "cat nap",
-  "winter lights",
-  "for you",
-  "slow brunch",
+  "you & me",
+  "our heart",
+  "hold me close",
+  "best day ever",
+  "hello, me",
+  "good mood",
+  "just for me",
+  "can't stop smiling",
+  "a little wink",
+  "with love",
+  "say cheese",
+  "so happy",
 ];
+/** Portraits keep their heads when a print shows them square. */
+export const SAMPLE_CROP = { zoom: 1, x: 0, y: 0.33 };
+const CELL = [560, 700];
 export async function decode(blob, max = 1600) {
   let image;
   try {
@@ -136,20 +147,19 @@ export async function importPhotos(
 export async function sampleAssets() {
   const response = await fetch("./assets/sample-sheet.jpg");
   if (!response.ok) throw Error("예시 사진을 불러오지 못했어요.");
-  const sheet = await decode(await response.blob(), 1920);
+  const sheet = await decode(await response.blob(), 2240);
   const cut = async (_, i) => {
     const c = document.createElement("canvas");
-    c.width = c.height = 640;
+    [c.width, c.height] = CELL;
     c.getContext("2d").drawImage(
       sheet,
-      ((i % 3) * sheet.width) / 3,
-      (Math.floor(i / 3) * sheet.height) / 2,
-      sheet.width / 3,
-      sheet.height / 2,
+      ((i % 4) * sheet.width) / 4,
+      (Math.floor(i / 4) * sheet.height) / 3,
+      sheet.width / 4,
+      sheet.height / 3,
       0,
       0,
-      640,
-      640,
+      ...CELL,
     );
     const blob = await canvasBlob(c, "image/jpeg", 0.95);
     return {
@@ -159,11 +169,11 @@ export async function sampleAssets() {
       name: SAMPLE_NAMES[i],
       date: null,
       sample: true,
-      width: 640,
-      height: 640,
+      width: CELL[0],
+      height: CELL[1],
     };
   };
-  const assets = await Promise.all(Array.from({ length: 6 }, cut));
+  const assets = await Promise.all(SAMPLE_NAMES.map(cut));
   sheet.close?.();
   return assets;
 }

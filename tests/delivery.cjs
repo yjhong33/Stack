@@ -7,7 +7,6 @@ const { open, assert } = require("./helpers.cjs");
   await t.sample();
   await t.style("theme");
   await t.tap("theme:cherry");
-  await t.tap("shut");
   await t.saved((p) => p.theme === "cherry", "saved");
   t.clean();
   await t.browser.close();

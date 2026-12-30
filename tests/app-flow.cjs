@@ -59,7 +59,6 @@ const probe = (file) =>
   const first = await t.picture();
   await t.style("theme");
   await tap("theme:noir");
-  await tap("shut");
   const film = await t.picture();
   assert.notEqual(film, first);
   await tap("undo");

@@ -9,7 +9,6 @@ export const S = {
   focus: -1, // opened card, or -1 for the whole piece
   sel: null, // selected sticker id
   scene: 0,
-  playing: false,
   photo: 0, // photo marked in the order sheet
   shelf: "euro",
   shape: "many", // how the result is built, asked on the first screen
@@ -19,7 +18,9 @@ export const S = {
   binning: false, // and hovers over the bin
   tones: false, // quick colours after tapping the background
   tour: null, // { id, step }
-  style: "layout", // the tab last used under 스타일
+  style: "layout", // the tab last used under 모양과 비율
+  kit: "theme", // the row of tools that is open
+  tinting: false, // paper colours in place of the papers
   lesson: 0, // page of the guide
   lessonDone: false, // its scene has played
   projects: [],

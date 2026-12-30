@@ -123,7 +123,7 @@ const { open, photos, assert } = require("./helpers.cjs");
     box = await canvas.boundingBox();
   const ground = p.background;
   await page.touchscreen.tap(
-    box.x + box.width * 0.08,
+    box.x + box.width * 0.15,
     box.y + box.height * 0.6,
   );
   await t.saved(
@@ -149,8 +149,10 @@ const { open, photos, assert } = require("./helpers.cjs");
   await t.saved((p) => p.items.length === 5, "undo returns the photo");
   // Card colour, for the whole piece.
   await t.style("theme");
-  await page.locator('.sheet [data-a^="tint:"]').nth(3).click();
+  await tap("tints");
+  await page.locator('.kit-row [data-a^="tint:"]').nth(3).click();
   await t.saved((p) => p.tint, "card colour");
+  await tap("tints");
   // Another paper comes in its own colour; "photos only" takes the paper away.
   await tap("theme:gelato");
   await t.saved((p) => p.theme === "gelato" && !p.tint, "paper as pictured");
@@ -158,7 +160,35 @@ const { open, photos, assert } = require("./helpers.cjs");
   await t.saved((p) => p.items.every((i) => !i.frame), "photos only");
   await tap("theme:classic");
   await t.saved((p) => p.items.every((i) => i.frame), "paper is back");
+  // The rows under the piece change it at once, without a sheet.
+  await tap("kit:bg");
+  await tap("no-ground");
+  await t.saved((p) => p.pattern === "none", "no background");
+  await tap("paint:#1f2c44");
+  await t.saved(
+    (p) => p.background === "#1f2c44" && p.pattern !== "none",
+    "a colour brings the background back",
+  );
+  assert.equal(await page.locator("#app .sheet").count(), 0);
+  await tap("own-ground");
+  await t.saved((p) => p.pattern === "photo", "own photo behind");
+  await page.waitForSelector(".sheet .backs");
+  await tap("shut");
+  await page.waitForSelector(".sheet", { state: "detached" });
+  await tap("undo");
+  await t.saved((p) => p.background === "#1f2c44", "colour again");
+  await tap("kit:sticker");
+  await tap("stick:e-croissant");
+  await t.saved((p) => p.stickers.at(-1)?.kind === "e-croissant", "sticker");
+  await tap("sticker-remove");
+  await t.saved((p) => !p.stickers.length, "and removed");
+  await tap("make:image");
+  await page.waitForSelector(".shots img");
+  await tap("shut");
+  await page.waitForSelector(".sheet", { state: "detached" });
   // The bar on top of a sheet pulls it down.
+  await tap("sheet:photos");
+  await page.waitForTimeout(500);
   const [gx, gy] = await mid(page.locator(".grip"));
   await swipe([gx, gy], 0, 170);
   await t.until(

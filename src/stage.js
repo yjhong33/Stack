@@ -46,7 +46,6 @@ let hits = [],
   raf = 0,
   playRaf = 0,
   introRaf = 0,
-  time = Infinity,
   loopTime = 0,
   introTime = 0,
   gesture = 0,
@@ -93,13 +92,8 @@ const selBox = (W, H) => {
     r: q.rotation || 0,
   };
 };
-/** The neighbours a sideways swipe leads to: themes or scenes. */
+/** The scenes a sideways swipe leads to. */
 function pane(k) {
-  if (S.sheet === "theme") {
-    const list = themesFor(S.p),
-      id = list[list.indexOf(S.p.theme) + k];
-    return id ? [k ? { ...S.p, theme: id } : S.p, S.scene] : null;
-  }
   const n = S.scene + k;
   return n >= 0 && n < timeline(S.p).groups.length ? [S.p, n] : null;
 }
@@ -153,7 +147,7 @@ function notice(cv, W, H) {
     R = rect(W, H),
     size = sizeOf(R),
     same = seen?.id === S.p.id && !calm() && S.focus < 0 && zoom.value === 0;
-  if (same && !S.playing && (a !== shape || size !== lastSize)) {
+  if (same && (a !== shape || size !== lastSize)) {
     // Earlier places, measured on the page as it is now.
     const from = new Map();
     for (const [id, q] of seen.places)
@@ -246,7 +240,6 @@ function piece(c, W, H, u) {
     const moving = !k && glide.moving && move,
       h = drawScene(c, q[0], px(goal.w), px(goal.h), preview, {
         scene: q[1],
-        time: k || !S.playing ? Infinity : time,
         skip: k || !zoom.value ? -1 : zi,
         glide: moving?.from ? { from: move.from, k: t } : null,
         lift: k ? null : lift && { ...lift, k: raise.value },
@@ -280,7 +273,7 @@ function piece(c, W, H, u) {
     old = null;
     spot = null;
   }
-  if (!S.playing && !page.value)
+  if (!page.value)
     seen = {
       id: S.p.id,
       rect: goal,
@@ -661,13 +654,7 @@ export const fresh = () => {
 function draw() {
   if (!preview || !S.sample) return;
   const k = Math.min(3, Math.max(1, devicePixelRatio || 1)),
-    busy =
-      g ||
-      S.playing ||
-      zoom.moving ||
-      glide.moving ||
-      page.moving ||
-      turn.moving;
+    busy = g || zoom.moving || glide.moving || page.moving || turn.moving;
   let quota = 2,
     waiting = false;
   for (const cv of document.querySelectorAll("canvas[data-t]")) {
@@ -763,40 +750,6 @@ export function turnStory(k) {
 }
 export function stop() {
   cancelAnimationFrame(playRaf);
-  S.playing = false;
-  time = Infinity;
-}
-export function play() {
-  if (S.playing) {
-    stop();
-    app.render();
-    return;
-  }
-  Object.assign(S, { playing: true, sheet: "", sel: null, scene: 0 });
-  const t0 = performance.now(),
-    step = (n) => {
-      if (!S.playing || S.route !== "edit") return;
-      const t = timeline(S.p);
-      time = Math.max(0, (n - t0) / 1000);
-      if (time >= playEnd(S.p)) {
-        stop();
-        app.render();
-        return;
-      }
-      const scene = Math.max(
-        0,
-        t.groups.findLastIndex((v) => v.start <= time),
-      );
-      if (scene !== S.scene) {
-        S.scene = scene;
-        app.render();
-      }
-      schedule();
-      playRaf = requestAnimationFrame(step);
-    };
-  time = 0;
-  app.render();
-  playRaf = requestAnimationFrame(step);
 }
 /** Repeats the piece inside the save sheet. */
 export function loop() {
@@ -876,15 +829,7 @@ export function step(k, velocity) {
   stop();
   const w = rect(...lastBox).w + 16,
     x = page.value + k * w;
-  if (S.sheet === "theme")
-    app.edit(
-      (p) => {
-        const list = themesFor(p);
-        p.theme = list[list.indexOf(p.theme) + k];
-      },
-      { quiet: true },
-    );
-  else S.scene += k;
+  S.scene += k;
   buzz();
   settle();
   page.set(x).to(0, velocity);
@@ -1007,10 +952,6 @@ const live = () => ({ key: "gesture" + gesture, quiet: true });
 const BIN = 84; // the strip at the bottom of the canvas that removes a photo
 export function down(e, el) {
   if (S.busy) return;
-  if (S.playing) {
-    stop();
-    app.render();
-  }
   const p = point(e, el);
   try {
     el.setPointerCapture(e.pointerId);

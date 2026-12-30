@@ -130,7 +130,6 @@ const { open, photos, assert } = require("./helpers.cjs");
   await t.style("theme");
   await tap("new-look");
   assert.notEqual(await t.picture(), old);
-  await tap("shut");
   await tap("undo");
   assert.equal(await t.picture(), old, "the old look returns with undo");
   // Editing one caption keeps the shared one on the other photos.
@@ -191,7 +190,7 @@ const { open, photos, assert } = require("./helpers.cjs");
             .filter(
               (b) =>
                 !b.closest(
-                  "[inert],.thumbs,.swatches,.strip,.reel,.shelf,.fonts,.chips,.papers",
+                  "[inert],.kit-row,.thumbs,.swatches,.strip,.reel,.shelf,.fonts,.chips,.papers",
                 ),
             )
             .filter((b) => {
@@ -207,7 +206,7 @@ const { open, photos, assert } = require("./helpers.cjs");
     );
     await page.screenshot({ path: `review/large-text-${sheet || "edit"}.png` });
     if (bad.length) crowded.push([sheet || "editor", bad]);
-    if (sheet) await tap("shut");
+    if (sheet && !["theme", "look"].includes(sheet)) await tap("shut");
     await page.waitForSelector(".sheet.low", { state: "detached" });
   }
   assert.deepEqual(crowded, [], "large text");

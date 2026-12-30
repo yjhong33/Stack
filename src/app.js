@@ -22,6 +22,7 @@ import * as store from "./storage.js";
 import {
   importPhotos,
   sampleAssets,
+  SAMPLE_CROP,
   migrateLegacy,
   canvasBlob,
   decode,
@@ -481,7 +482,8 @@ async function start(assets, extra = {}) {
     ...extra,
   };
   assets.forEach((a, i) => {
-    if (a.sample) p.items[i].caption = a.name;
+    if (a.sample)
+      Object.assign(p.items[i], { caption: a.name, crop: { ...SAMPLE_CROP } });
   });
   enter(p);
   S.dirty = true;
@@ -1117,11 +1119,33 @@ const actions = {
   undo: () => travel(S.undo, S.redo),
   redo: () => travel(S.redo, S.undo),
   "retry-save": () => flushSave(),
-  play: () => stage.play(),
   "next-scene": () => {
     stage.stop();
     S.scene = (S.scene + 1) % timeline(S.p).groups.length;
     app.render();
+  },
+  kit: (v) => {
+    Object.assign(S, { kit: v, tinting: false, tones: false });
+    app.render();
+    // The choice in use may be further along the row.
+    root
+      .querySelector('.kit-row [aria-pressed="true"]')
+      ?.scrollIntoView({ inline: "center", block: "nearest" });
+  },
+  tints: () => {
+    S.tinting = !S.tinting;
+    app.render();
+  },
+  paint: (v) => setGround(v),
+  "no-ground": () => actions.ground("none"),
+  "own-ground": () => {
+    actions.ground("photo");
+    app.open("bg");
+  },
+  stick: (v) => actions["sticker-add"](v),
+  "own-sticker": () => {
+    S.shelf = "mine";
+    app.open("sticker");
   },
   style: () => (STYLE_TABS[S.sheet] ? app.shut() : app.open(S.style)),
   tab: (v) => {
@@ -1563,7 +1587,6 @@ addEventListener("beforeunload", (e) => {
 });
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden) {
-    if (S.playing) stage.stop();
     if (S.dirty) flushSave().catch(() => {});
     return;
   }

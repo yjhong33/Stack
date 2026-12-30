@@ -1341,7 +1341,7 @@ img:not([src]) {
 
 /* ---- editor ---- */
 .edit {
-  --foot: 82px;
+  --foot: 230px;
 }
 .edit.one {
   --foot: 156px;
@@ -2468,18 +2468,6 @@ input[type="text"]::placeholder {
   display: grid;
   align-items: center;
 }
-.watch {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 40px;
-  padding: 0 14px 0 11px;
-  margin-right: 8px;
-  border-radius: 22px;
-  font-size: min(0.875rem, 16px);
-  font-weight: 600;
-  white-space: nowrap;
-}
 .tabbed {
   flex: 1;
   min-width: 0;
@@ -2521,12 +2509,6 @@ input[type="text"]::placeholder {
     left: 6px;
     right: 6px;
   }
-  .watch span {
-    display: none;
-  }
-  .watch {
-    padding: 0 12px;
-  }
 }
 .both {
   display: flex;
@@ -2549,17 +2531,202 @@ input[type="text"]::placeholder {
   margin-top: -2px;
 }
 /* The same height for every tab, so the piece does not jump between them. */
-.edit.sheeted.t-theme:not(.one),
 .edit.sheeted.t-layout:not(.one),
 .edit.sheeted.t-ratio:not(.one),
 .edit.sheeted.t-frame:not(.one),
-.edit.sheeted.t-look:not(.one),
-.low.t-theme:has(.tabbed),
 .low.t-layout:has(.tabbed),
 .low.t-ratio:has(.tabbed),
-.low.t-frame:has(.tabbed),
-.low.t-look:has(.tabbed) {
+.low.t-frame:has(.tabbed) {
   --foot: 224px;
+}
+
+/* ---- the tools under the whole piece ---- */
+.edit:not(.one) .head > .ico::before {
+  content: none;
+}
+.edit:not(.one) .head {
+  padding: 0 8px;
+}
+.edit:not(.one) .foot {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.kit-tabs {
+  flex: none;
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.kit-tabs button {
+  position: relative;
+  flex: 1;
+  height: 48px;
+  font-size: min(1rem, 18px);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.kit-tabs [aria-pressed="true"] {
+  color: var(--fg);
+  font-weight: 700;
+}
+.kit-tabs button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2.5px;
+  background: var(--fg);
+  transform: scaleX(0);
+  transition: transform 0.4s var(--spring);
+}
+.kit-tabs [aria-pressed="true"]::after {
+  transform: none;
+}
+.kit-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  animation: fade 0.2s;
+}
+.kit-row > button:not(.sw) {
+  flex: none;
+  width: 60px;
+}
+.kit-row > button > span {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+}
+.kit-row > button.round > span {
+  width: 56px;
+  height: 56px;
+  margin: 4px 2px;
+  border-radius: 50%;
+}
+.kit-row canvas {
+  display: block;
+  border-radius: 6px;
+}
+.kit-row em {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  font-style: normal;
+  font-size: min(0.75rem, 14px);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.kit-row .round em {
+  margin-top: 0;
+}
+.kit-row [aria-pressed="true"]:not(.sw) > span {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4.5px var(--accent);
+}
+.kit-row [aria-pressed="true"] em {
+  color: var(--fg);
+  font-weight: 700;
+}
+.kit-row .round i {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.kit-row .none {
+  background: linear-gradient(
+    to top right,
+    transparent 48%,
+    #e0685c 48% 52%,
+    transparent 52%
+  );
+}
+.kit-row .wheel {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: conic-gradient(
+    #e8c3c8,
+    #e6d6ae,
+    #b5bfa8,
+    #b7cbd9,
+    #c9b7d9,
+    #e8c3c8
+  );
+}
+.kit-row b {
+  font-size: 22px;
+}
+.kit-row .swatches {
+  flex: none;
+  overflow: visible;
+  margin: 4px 0 0;
+  padding: 0 16px 0 0;
+}
+.kit-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding: 0 16px 8px;
+}
+.kit-go > button {
+  flex: 1;
+  min-height: 54px;
+  margin: 0;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+.kit-go .pri {
+  flex: 1.4;
+}
+.kit-go .making {
+  flex: 1;
+}
+.edit:not(.one) .picked {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+/* Short screens keep the pictures and drop their names. */
+@media (max-height: 700px) {
+  .edit {
+    --foot: 196px;
+  }
+  .kit-row {
+    padding-top: 8px;
+  }
+  .kit-row em {
+    position: absolute;
+    opacity: 0;
+  }
+  .kit-row > button {
+    position: relative;
+  }
+  .kit-tabs button {
+    height: 44px;
+  }
+  .kit-go > button {
+    min-height: 50px;
+  }
 }
 
 /* ---- the guide ---- */
